@@ -306,8 +306,19 @@ namespace MultiplayerARPG.MMO
             {
                 _pendingSpawnPlayerCharactersByUserId.TryRemove(userId, out _);
                 storageUsers.TryRemove(userId, out _);
+                // It is loaded again when the player enters, keeping it would keep the items of everyone who was ever here
+                if (ServerStorageHandlers is MMOServerStorageHandlers storageHandlers)
+                    storageHandlers.RemovePlayerStorage(userId);
             }
             base.UnregisterUserIdAndAccessToken(connectionId);
+        }
+
+        /// <summary>
+        /// A player's storage is forgotten when they leave the map, so one which is not here was not loaded, it is not empty
+        /// </summary>
+        internal bool IsPlayerStorageForgotten(StorageId storageId)
+        {
+            return storageId.storageType == StorageType.Player && !ServerStorageHandlers.GetAllStorageItems().ContainsKey(storageId);
         }
 #endif
 
@@ -836,6 +847,11 @@ namespace MultiplayerARPG.MMO
             // Load storage
             StorageId storageId = new StorageId(StorageType.Player, userId);
             await LoadStorageRoutine(storageId);
+            // The player left while it was loading, after their storage was forgotten: nothing else would forget it.
+            // Not while the user is here on another connection, which has loaded it for itself
+            if (!ContainsConnectionId(connectionId) && !ServerUserHandlers.TryGetConnectionIdByUserId(userId, out _) &&
+                ServerStorageHandlers is MMOServerStorageHandlers storageHandlers)
+                storageHandlers.RemovePlayerStorage(userId);
         }
 #endif
         #endregion
