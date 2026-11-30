@@ -78,6 +78,30 @@ namespace MultiplayerARPG.MMO
 
         private DatabaseCharacterSaveScheduler _characterSaveScheduler;
         private readonly ConcurrentDictionary<string, List<PlayerCharacterData>> _charactersByUserIdCache = new ConcurrentDictionary<string, List<PlayerCharacterData>>();
+        // When a user's list of characters was last read or written, to remove the ones nobody uses anymore
+        private readonly ConcurrentDictionary<string, long> _charactersByUserIdUsedTimes = new ConcurrentDictionary<string, long>();
+
+#if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
+        [SerializeField]
+        [Tooltip("Characters, their owners' lists of characters and players' storages which were neither read nor written for this long are removed from the memory of the database server, and read from the database when they are asked for again. Without it every one which was ever read stays until the server stops. 0 keeps them all.")]
+#endif
+        private float cacheIdleSeconds = 30f * 60f;
+        /// <summary>
+        /// How often the idle ones are looked for, in seconds
+        /// </summary>
+        public const float CacheCleanIntervalSeconds = 60f;
+        private long _lastCacheCleanTime = long.MinValue;
+
+        public float CacheIdleSeconds
+        {
+            get { return cacheIdleSeconds; }
+            set { cacheIdleSeconds = value; }
+        }
+
+        /// <summary>
+        /// Milliseconds on a clock which never goes back. Tests replace it
+        /// </summary>
+        public Func<long> CacheClock = LocalDatabaseCache.MonotonicMilliseconds;
 
 
         public bool UseDeferredCharacterSaveScheduler => useDeferredCharacterSaveScheduler;
@@ -238,10 +262,58 @@ namespace MultiplayerARPG.MMO
             get { return _characterSaveScheduler != null ? _characterSaveScheduler.PendingCount : 0; }
         }
 
+        /// <summary>
+        /// Has this character a save which is not written to the database yet?
+        /// </summary>
+        public bool IsCharacterSaveWaiting(string characterId)
+        {
+            return _characterSaveScheduler != null && _characterSaveScheduler.IsWaitingOrSaving(characterId);
+        }
+
+        /// <summary>
+        /// Removes what was neither read nor written for `cacheIdleSeconds` from the cache and from the users' lists
+        /// of characters, and returns how many were removed. A character whose save is not written yet stays, and
+        /// so does the list it is in: the database does not have what they have
+        /// </summary>
+        public int RemoveIdleCacheEntries()
+        {
+            if (cacheIdleSeconds <= 0f)
+                return 0;
+            long maxIdleMilliseconds = (long)(cacheIdleSeconds * 1000f);
+            int count = 0;
+            if (DatabaseCache is LocalDatabaseCache localDatabaseCache)
+                count += localDatabaseCache.RemoveIdle(maxIdleMilliseconds, IsCharacterSaveWaiting);
+            long now = CacheClock();
+            foreach (KeyValuePair<string, long> entry in _charactersByUserIdUsedTimes)
+            {
+                if (now - entry.Value < maxIdleMilliseconds)
+                    continue;
+                if (_charactersByUserIdCache.TryGetValue(entry.Key, out List<PlayerCharacterData> characters) && characters != null &&
+                    characters.Exists(c => c != null && IsCharacterSaveWaiting(c.Id)))
+                    continue;
+                // Not when it was used again meanwhile
+                if (!((ICollection<KeyValuePair<string, long>>)_charactersByUserIdUsedTimes).Remove(entry))
+                    continue;
+                _charactersByUserIdCache.TryRemove(entry.Key, out _);
+                count++;
+            }
+            return count;
+        }
+
+        private void RemoveIdleCacheEntriesOnInterval()
+        {
+            long now = CacheClock();
+            if (_lastCacheCleanTime != long.MinValue && now - _lastCacheCleanTime < (long)(CacheCleanIntervalSeconds * 1000f))
+                return;
+            _lastCacheCleanTime = now;
+            RemoveIdleCacheEntries();
+        }
+
         public bool TryGetCharactersByUserIdFromCache(string userId, out List<PlayerCharacterData> characters)
         {
             if (_charactersByUserIdCache.TryGetValue(userId, out characters))
             {
+                _charactersByUserIdUsedTimes[userId] = CacheClock();
                 if (characters == null)
                 {
                     characters = new List<PlayerCharacterData>();
@@ -259,6 +331,7 @@ namespace MultiplayerARPG.MMO
             if (string.IsNullOrEmpty(userId))
                 return;
 
+            _charactersByUserIdUsedTimes[userId] = CacheClock();
             _charactersByUserIdCache[userId] = characters == null
                 ? new List<PlayerCharacterData>()
                 : new List<PlayerCharacterData>(characters);
@@ -270,6 +343,7 @@ namespace MultiplayerARPG.MMO
                 return;
 
             _charactersByUserIdCache.TryRemove(userId, out _);
+            _charactersByUserIdUsedTimes.TryRemove(userId, out _);
         }
 
         public void UpsertCharacterInUserIdCache(PlayerCharacterData characterData)
@@ -277,23 +351,26 @@ namespace MultiplayerARPG.MMO
             if (characterData == null || string.IsNullOrEmpty(characterData.UserId) || string.IsNullOrEmpty(characterData.Id))
                 return;
 
-            _charactersByUserIdCache.AddOrUpdate(
-                characterData.UserId,
-                _ => new List<PlayerCharacterData>() { characterData },
-                (_, existing) =>
+            // Only in a list which is here. A user whose list is not (it was never read, or it was removed for being
+            // idle) must not get one made of this character alone: it would hide the user's other characters
+            while (_charactersByUserIdCache.TryGetValue(characterData.UserId, out List<PlayerCharacterData> existing))
+            {
+                List<PlayerCharacterData> list = existing == null
+                    ? new List<PlayerCharacterData>()
+                    : new List<PlayerCharacterData>(existing);
+
+                int index = list.FindIndex(c => c != null && c.Id == characterData.Id);
+                if (index >= 0)
+                    list[index] = characterData;
+                else
+                    list.Add(characterData);
+
+                if (_charactersByUserIdCache.TryUpdate(characterData.UserId, list, existing))
                 {
-                    List<PlayerCharacterData> list = existing == null
-                        ? new List<PlayerCharacterData>()
-                        : new List<PlayerCharacterData>(existing);
-
-                    int index = list.FindIndex(c => c != null && c.Id == characterData.Id);
-                    if (index >= 0)
-                        list[index] = characterData;
-                    else
-                        list.Add(characterData);
-
-                    return list;
-                });
+                    _charactersByUserIdUsedTimes[characterData.UserId] = CacheClock();
+                    break;
+                }
+            }
         }
 
         public void RemoveCharacterFromUserIdCache(string userId, string characterId)
@@ -301,18 +378,22 @@ namespace MultiplayerARPG.MMO
             if (string.IsNullOrEmpty(userId) || string.IsNullOrEmpty(characterId))
                 return;
 
-            _charactersByUserIdCache.AddOrUpdate(
-                userId,
-                _ => new List<PlayerCharacterData>(),
-                (_, existing) =>
-                {
-                    List<PlayerCharacterData> list = existing == null
-                        ? new List<PlayerCharacterData>()
-                        : new List<PlayerCharacterData>(existing);
+            // Only from a list which is here. A user whose list is not must not get an empty one: it would hide
+            // the user's other characters
+            while (_charactersByUserIdCache.TryGetValue(userId, out List<PlayerCharacterData> existing))
+            {
+                List<PlayerCharacterData> list = existing == null
+                    ? new List<PlayerCharacterData>()
+                    : new List<PlayerCharacterData>(existing);
 
-                    list.RemoveAll(c => c != null && c.Id == characterId);
-                    return list;
-                });
+                list.RemoveAll(c => c != null && c.Id == characterId);
+
+                if (_charactersByUserIdCache.TryUpdate(userId, list, existing))
+                {
+                    _charactersByUserIdUsedTimes[userId] = CacheClock();
+                    break;
+                }
+            }
         }
 #endif
 
@@ -329,6 +410,7 @@ namespace MultiplayerARPG.MMO
             DatabaseServerHandler serverHandler = Server as DatabaseServerHandler;
             if (serverHandler != null)
                 serverHandler.DisconnectUnauthenticatedPeers();
+            RemoveIdleCacheEntriesOnInterval();
         }
 
         public override void OnClientConnected()
