@@ -94,7 +94,7 @@ namespace OpenMMORPG.Tests
         // Both are internal to the kit's assembly
         private void Load(StorageId storageId)
         {
-            TestAsync.Wait((UniTask)TestReflection.Invoke(_map, "LoadStorageRoutine", storageId));
+            TestAsync.Wait((UniTask<bool>)TestReflection.Invoke(_map, "LoadStorageRoutine", storageId));
         }
 
         private bool IsForgotten(StorageId storageId)

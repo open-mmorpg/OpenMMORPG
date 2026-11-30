@@ -400,7 +400,7 @@ namespace MultiplayerARPG.MMO
                         // Load building storage
                         foreach (StorageId storageId in loadingStorageIds)
                         {
-                            tasks.Add(LoadStorageRoutine(storageId));
+                            tasks.Add(LoadStorageRoutine(storageId).AsUniTask());
                         }
                         // Wait until all building storage loaded
                         await UniTask.WhenAll(tasks);
