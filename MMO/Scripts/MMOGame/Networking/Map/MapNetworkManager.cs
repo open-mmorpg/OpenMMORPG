@@ -99,6 +99,7 @@ namespace MultiplayerARPG.MMO
         public bool ReadyToQuit { get; private set; } = false;
         private float _terminatingTime;
         private float _lastUpdateUserCountTime;
+        private float _lastForgetUnusedSocialGroupsTime;
         // Listing
 #if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
         private readonly ConcurrentDictionary<string, CentralServerPeerInfo> _mapServerConnectionIdsBySceneName = new ConcurrentDictionary<string, CentralServerPeerInfo>();
@@ -189,21 +190,8 @@ namespace MultiplayerARPG.MMO
                     }));
                 }
 
-                // Reload cached parties/guilds
-                foreach (var kv in _loadedPartyTimes)
-                {
-                    if (currentTime - kv.Value > PARTY_CACHE_EXPIRING && !_loadingPartyIds.Contains(kv.Key))
-                    {
-                        LoadPartyRoutine(kv.Key).Forget();
-                    }
-                }
-                foreach (var kv in _loadedGuildTimes)
-                {
-                    if (currentTime - kv.Value > GUILD_CACHE_EXPIRING && !_loadingGuildIds.Contains(kv.Key))
-                    {
-                        LoadGuildRoutine(kv.Key).Forget();
-                    }
-                }
+                // Reload cached parties/guilds, forget the ones nobody here belongs to
+                UpdateSocialGroupCaches(currentTime);
             }
 #endif
         }
