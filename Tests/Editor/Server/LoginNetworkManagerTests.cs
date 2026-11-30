@@ -260,6 +260,53 @@ namespace OpenMMORPG.Tests
             Assert.That(cleared.AccessToken, Is.Empty, "logging out revokes the token");
         }
 
+        [Test]
+        public void AConnectionThatSignsInAsAnotherAccountNoLongerHoldsTheFirst()
+        {
+            SignIn(1, "alice");
+            SignIn(1, "bob");
+
+            Assert.That(PeersByUser.Keys, Is.EquivalentTo(new[] { "bob" }), "alice is not left 'already logged in' on a connection which is bob's");
+
+            _login.OnPeerDisconnected(1, DisconnectReason.RemoteConnectionClose, SocketError.Success);
+
+            Assert.That(PeersByConnection, Is.Empty);
+            Assert.That(PeersByUser, Is.Empty, "nothing stays behind when the connection closes");
+        }
+
+        [Test]
+        public void ATokenCheckedAfterItsConnectionClosedLogsNoOneIn()
+        {
+            _db.On<ValidateAccessTokenReq, ValidateAccessTokenResp>(nameof(IDatabaseClient.ValidateAccessTokenAsync), req => new ValidateAccessTokenResp() { IsPass = true });
+            // The player closes the game while the database is being asked
+            _db.On<GetUserUnbanTimeReq, GetUserUnbanTimeResp>(nameof(IDatabaseClient.GetUserUnbanTimeAsync), req =>
+            {
+                _login.OnPeerDisconnected(1, DisconnectReason.RemoteConnectionClose, SocketError.Success);
+                return new GetUserUnbanTimeResp();
+            });
+
+            List<Reply<ResponseValidateAccessTokenMessage>> replies = Request<RequestValidateAccessTokenMessage, ResponseValidateAccessTokenMessage>("HandleRequestValidateAccessToken", 1, new RequestValidateAccessTokenMessage() { userId = "alice", accessToken = "alice-token" });
+
+            Assert.That(replies, Is.Empty, "nobody is there to answer; the connection id may be someone else's by now");
+            Assert.That(PeersByConnection, Is.Empty);
+            Assert.That(PeersByUser, Is.Empty, "alice is not left logged in on a connection nothing will ever close");
+        }
+
+        [Test]
+        public void EndingASessionLeavesTheAccountWhichNowHasItsConnectionAlone()
+        {
+            SignIn(1, "alice");
+            // Alice moves to another connection, and the next client to connect gets her old id
+            SignIn(2, "alice");
+            SignIn(1, "bob");
+
+            _login.RemoveUserPeerByUserId("alice", out _);
+
+            Assert.That(PeersByUser.Keys, Is.EquivalentTo(new[] { "bob" }));
+            Assert.That(PeersByConnection[1].userId, Is.EqualTo("bob"), "bob keeps his session");
+            Assert.That(PeersByConnection.ContainsKey(2), Is.False);
+        }
+
         // Registration
 
         [Test]

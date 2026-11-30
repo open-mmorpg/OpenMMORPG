@@ -381,6 +381,28 @@ namespace MultiplayerARPG.MMO
             }
         }
 
+        /// <summary>
+        /// Tells the connection which has this ID now from the ones which have it later: connection IDs are used again.
+        /// Keep it across an await and ask <see cref="IsStillConnected(long, long)"/> afterwards.
+        /// </summary>
+        public long GetConnectionSerial(long connectionId)
+        {
+            lock (_gate)
+            {
+                return GetConnection(connectionId).serial;
+            }
+        }
+
+        /// <summary>False when the connection which had this ID and serial has closed (its ID may belong to someone else by now).</summary>
+        public bool IsStillConnected(long connectionId, long serial)
+        {
+            lock (_gate)
+            {
+                Connection connection;
+                return _connections.TryGetValue(connectionId, out connection) && connection.serial == serial;
+            }
+        }
+
         /// <summary>How long the next login from this connection for this username has to wait, in milliseconds. 0 when it need not.</summary>
         public long GetLoginWait(long connectionId, string username)
         {

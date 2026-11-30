@@ -453,10 +453,12 @@ namespace MultiplayerARPG.MMO
         public bool RemoveUserPeerByConnectionId(long connectionId, out CentralUserPeerInfo userPeerInfo)
         {
 #if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
-            if (_userPeers.TryGetValue(connectionId, out userPeerInfo))
+            if (_userPeers.TryRemove(connectionId, out userPeerInfo))
             {
-                _userPeersByUserId.TryRemove(userPeerInfo.userId, out _);
-                _userPeers.TryRemove(connectionId, out _);
+                // Only its own entry: the user may be logged in on another connection by now
+                if (_userPeersByUserId.TryGetValue(userPeerInfo.userId, out CentralUserPeerInfo userPeerInfoByUserId) &&
+                    userPeerInfoByUserId.connectionId == connectionId)
+                    _userPeersByUserId.TryRemove(userPeerInfo.userId, out _);
                 return true;
             }
             return false;
@@ -469,10 +471,11 @@ namespace MultiplayerARPG.MMO
         public bool RemoveUserPeerByUserId(string userId, out CentralUserPeerInfo userPeerInfo)
         {
 #if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
-            if (_userPeersByUserId.TryGetValue(userId, out userPeerInfo))
+            if (_userPeersByUserId.TryRemove(userId, out userPeerInfo))
             {
-                _userPeersByUserId.TryRemove(userPeerInfo.userId, out _);
-                _userPeers.TryRemove(userPeerInfo.connectionId, out _);
+                // Only its own entry: connection IDs are used again, so it may belong to another user by now
+                if (IsUserPeerConnection(userId, userPeerInfo.connectionId))
+                    _userPeers.TryRemove(userPeerInfo.connectionId, out _);
                 return true;
             }
             return false;
@@ -481,6 +484,35 @@ namespace MultiplayerARPG.MMO
             return false;
 #endif
         }
+
+#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+        /// <summary>
+        /// Is this user the one who is logged in on this connection?
+        /// </summary>
+        protected bool IsUserPeerConnection(string userId, long connectionId)
+        {
+            return _userPeers.TryGetValue(connectionId, out CentralUserPeerInfo userPeerInfo) && userPeerInfo.userId == userId;
+        }
+
+        /// <summary>
+        /// Records that this user is logged in on this connection. A user has one connection and a connection has
+        /// one user, so what either had before is removed first: an entry left behind would stay until the server
+        /// stops, and its connection ID is given to another client later, who would then be taken for its user
+        /// </summary>
+        protected void SetUserPeer(long connectionId, string userId, string accessToken)
+        {
+            RemoveUserPeerByConnectionId(connectionId, out _);
+            RemoveUserPeerByUserId(userId, out _);
+            CentralUserPeerInfo userPeerInfo = new CentralUserPeerInfo()
+            {
+                connectionId = connectionId,
+                userId = userId,
+                accessToken = accessToken,
+            };
+            _userPeersByUserId[userId] = userPeerInfo;
+            _userPeers[connectionId] = userPeerInfo;
+        }
+#endif
 
 #if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         public void KickUser(string userId, UITextKeys message)
