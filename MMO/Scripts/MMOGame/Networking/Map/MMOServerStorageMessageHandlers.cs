@@ -136,7 +136,8 @@ namespace MultiplayerARPG.MMO
             try
             {
                 // Get items from storage
-                if (storageId.storageType == StorageType.Guild)
+                // A guild's storage may have been changed in another map, and a player's is forgotten when they leave
+                if (storageId.storageType == StorageType.Guild || MapNetworkManager.IsPlayerStorageForgotten(storageId))
                 {
                     await MapNetworkManager.LoadStorageRoutine(storageId);
                 }
@@ -263,7 +264,8 @@ namespace MultiplayerARPG.MMO
             try
             {
                 // Get items from storage
-                if (storageId.storageType == StorageType.Guild)
+                // A guild's storage may have been changed in another map, and a player's is forgotten when they leave
+                if (storageId.storageType == StorageType.Guild || MapNetworkManager.IsPlayerStorageForgotten(storageId))
                 {
                     await MapNetworkManager.LoadStorageRoutine(storageId);
                 }
@@ -385,7 +387,8 @@ namespace MultiplayerARPG.MMO
             try
             {
                 // Get items from storage
-                if (storageId.storageType == StorageType.Guild)
+                // A guild's storage may have been changed in another map, and a player's is forgotten when they leave
+                if (storageId.storageType == StorageType.Guild || MapNetworkManager.IsPlayerStorageForgotten(storageId))
                 {
                     await MapNetworkManager.LoadStorageRoutine(storageId);
                 }
