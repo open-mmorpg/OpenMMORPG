@@ -176,6 +176,15 @@ namespace MultiplayerARPG.MMO
             List<PlayerCharacterData> characters = await Database.GetCharacters(request.Data.UserId);
             if (characters == null)
                 characters = new List<PlayerCharacterData>();
+            // The database is behind a character whose save is still waiting to be written, the cache has that one
+            for (int i = 0; i < characters.Count; ++i)
+            {
+                if (characters[i] == null || !IsCharacterSaveWaiting(characters[i].Id))
+                    continue;
+                DatabaseCacheResult<PlayerCharacterData> cachedCharacter = await DatabaseCache.GetPlayerCharacter(characters[i].Id);
+                if (cachedCharacter.HasValue)
+                    characters[i] = cachedCharacter.Value;
+            }
 
             SetCharactersByUserIdCache(request.Data.UserId, characters);
 
@@ -191,6 +200,9 @@ namespace MultiplayerARPG.MMO
 #if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             if (UseDeferredCharacterSaveScheduler)
             {
+                // A character which is not in the cache (it was never read, or it was removed for being idle) is read
+                // first, as it is below: the cache keeps the party and the guild it has over the ones of a save
+                await GetCharacter(request.Data.CharacterData.Id);
                 await UniTask.WhenAll(
                     DatabaseCache.SetPlayerCharacter(request.Data.CharacterData),
                     DatabaseCache.SetSummonBuffs(request.Data.CharacterData.Id, request.Data.SummonBuffs));

@@ -71,6 +71,19 @@ namespace MultiplayerARPG.MMO
             }
         }
 
+        /// <summary>
+        /// Is a save of this character waiting to be written, or being written now? Until it is, the database does
+        /// not have what the cache has
+        /// </summary>
+        public bool IsWaitingOrSaving(string characterId)
+        {
+            lock (_lock)
+            {
+                return _pending.TryGetValue(characterId, out PendingCharacterSave pending) &&
+                    (pending.IsSaving || pending.Request.CharacterData != null);
+            }
+        }
+
         public void Start()
         {
             if (_running)
