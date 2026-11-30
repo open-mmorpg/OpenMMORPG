@@ -101,6 +101,36 @@ namespace MultiplayerARPG.MMO
             ServerGuildHandlers.SetGuild(id, resp.Response.GuildData);
             _loadingGuildIds.TryRemove(id);
         }
+
+        /// <summary>
+        /// Is a member of the party in this map, or someone who was invited to it?
+        /// </summary>
+        private bool IsPartyInUse(int partyId)
+        {
+            foreach (IPlayerCharacterData playerCharacter in ServerUserHandlers.GetPlayerCharacters())
+            {
+                if (playerCharacter == null)
+                    continue;
+                if (playerCharacter.PartyId == partyId || ServerPartyHandlers.HasPartyInvitation(partyId, playerCharacter.Id))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Is a member of the guild in this map, or someone who was invited to it?
+        /// </summary>
+        private bool IsGuildInUse(int guildId)
+        {
+            foreach (IPlayerCharacterData playerCharacter in ServerUserHandlers.GetPlayerCharacters())
+            {
+                if (playerCharacter == null)
+                    continue;
+                if (playerCharacter.GuildId == guildId || ServerGuildHandlers.HasGuildInvitation(guildId, playerCharacter.Id))
+                    return true;
+            }
+            return false;
+        }
 #endif
 
 

@@ -99,6 +99,7 @@ namespace MultiplayerARPG.MMO
         public bool ReadyToQuit { get; private set; } = false;
         private float _terminatingTime;
         private float _lastUpdateUserCountTime;
+        private float _lastForgetUnusedSocialGroupsTime;
         // Listing
 #if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
         private readonly ConcurrentDictionary<string, CentralServerPeerInfo> _mapServerConnectionIdsBySceneName = new ConcurrentDictionary<string, CentralServerPeerInfo>();
@@ -194,14 +195,48 @@ namespace MultiplayerARPG.MMO
                 {
                     if (currentTime - kv.Value > PARTY_CACHE_EXPIRING && !_loadingPartyIds.Contains(kv.Key))
                     {
-                        LoadPartyRoutine(kv.Key).Forget();
+                        if (IsPartyInUse(kv.Key))
+                        {
+                            LoadPartyRoutine(kv.Key).Forget();
+                        }
+                        else
+                        {
+                            // Nobody of it is in this map, it is loaded when one of them enters. Loading it again
+                            // would go on until the server stops, for every party there ever was, disbanded ones too
+                            _loadedPartyTimes.TryRemove(kv.Key, out _);
+                            ServerPartyHandlers.RemoveParty(kv.Key);
+                        }
                     }
                 }
                 foreach (var kv in _loadedGuildTimes)
                 {
                     if (currentTime - kv.Value > GUILD_CACHE_EXPIRING && !_loadingGuildIds.Contains(kv.Key))
                     {
-                        LoadGuildRoutine(kv.Key).Forget();
+                        if (IsGuildInUse(kv.Key))
+                        {
+                            LoadGuildRoutine(kv.Key).Forget();
+                        }
+                        else
+                        {
+                            // Nobody of it is in this map, it is loaded when one of them enters
+                            _loadedGuildTimes.TryRemove(kv.Key, out _);
+                            ServerGuildHandlers.RemoveGuild(kv.Key);
+                        }
+                    }
+                }
+                // The parties and guilds which were made in this map were never loaded, so nothing above forgets them
+                if (currentTime - _lastForgetUnusedSocialGroupsTime >= PARTY_CACHE_EXPIRING)
+                {
+                    _lastForgetUnusedSocialGroupsTime = currentTime;
+                    foreach (PartyData party in ServerPartyHandlers.GetParties())
+                    {
+                        if (party != null && !_loadedPartyTimes.ContainsKey(party.id) && !_loadingPartyIds.Contains(party.id) && !IsPartyInUse(party.id))
+                            ServerPartyHandlers.RemoveParty(party.id);
+                    }
+                    foreach (GuildData guild in ServerGuildHandlers.GetGuilds())
+                    {
+                        if (guild != null && !_loadedGuildTimes.ContainsKey(guild.id) && !_loadingGuildIds.Contains(guild.id) && !IsGuildInUse(guild.id))
+                            ServerGuildHandlers.RemoveGuild(guild.id);
                     }
                 }
             }
