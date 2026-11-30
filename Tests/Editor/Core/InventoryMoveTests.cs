@@ -148,6 +148,40 @@ namespace OpenMMORPG.Tests
             Assert.That(_storage, Is.Empty, "no potion made up in the chest");
         }
 
+        [TestCase(1)]
+        [TestCase(7)]
+        [TestCase(-1)]
+        public void TakingFromAStorageSlotThatDoesNotExistIsRefused(int slot)
+        {
+            _storage.Add(CharacterItem.Create(_potion, 1, 2));
+
+            bool moved = true;
+            UITextKeys message = UITextKeys.NONE;
+            Assert.DoesNotThrow(() => moved = _player.MoveItemFromStorage(PlayerStorage, false, 0f, false, 0, _storage, slot, 1,
+                InventoryType.NonEquipItems, -1, 0, out message), "the slot comes from the client as it is");
+
+            Assert.That(moved, Is.False);
+            Assert.That(message, Is.EqualTo(UITextKeys.UI_ERROR_INVALID_ITEM_INDEX));
+            Assert.That(Count(_storage, _potion), Is.EqualTo(2));
+            Assert.That(TestInventory.Count(_player, _potion), Is.Zero);
+        }
+
+        [TestCase(1)]
+        [TestCase(-1)]
+        public void EquippingFromAStorageSlotThatDoesNotExistIsRefused(int slot)
+        {
+            _storage.Add(CharacterItem.Create(_sword));
+
+            bool moved = true;
+            UITextKeys message = UITextKeys.NONE;
+            Assert.DoesNotThrow(() => moved = _player.MoveItemFromStorage(PlayerStorage, false, 0f, false, 0, _storage, slot, 1,
+                InventoryType.EquipItems, 0, 0, out message), "the slot comes from the client as it is");
+
+            Assert.That(moved, Is.False);
+            Assert.That(message, Is.EqualTo(UITextKeys.UI_ERROR_INVALID_ITEM_INDEX));
+            Assert.That(Count(_storage, _sword), Is.EqualTo(1));
+        }
+
         [Test]
         public void AStorageMoveToASlotThatDoesNotExistIsRefused()
         {
