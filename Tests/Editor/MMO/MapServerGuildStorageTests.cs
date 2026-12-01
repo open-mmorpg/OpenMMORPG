@@ -1,4 +1,5 @@
 #if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using LiteNetLib.Utils;
@@ -16,6 +17,9 @@ namespace OpenMMORPG.Tests
     /// read it and never gave it back left it reserved until the servers restarted, and the next
     /// request for it asked the database again without a pause, for ever: the guild's storage was
     /// dead after its first use, and every such request stayed in memory with its connection.
+    /// The map server's copy of it is only worth keeping while a member of the guild is in the map:
+    /// kept regardless, the items of every guild which ever had a member there stay until the server
+    /// stops. So it is forgotten when no member is there, and read again when one opens it.
     /// Run on a MapNetworkManager which was never started, with a <see cref="TestDatabaseClient"/>
     /// as its database.
     /// </summary>
@@ -37,6 +41,7 @@ namespace OpenMMORPG.Tests
         private IServerGuildHandlers _previousGuilds;
         private IServerStorageHandlers _previousStorage;
         private PlayerCharacterData _player;
+        private TestGameMessages _messages;
         private Item _first, _second;
         // What the database holds, by storage
         private readonly Dictionary<StorageId, List<CharacterItem>> _saved = new Dictionary<StorageId, List<CharacterItem>>();
@@ -48,7 +53,7 @@ namespace OpenMMORPG.Tests
         public void SetUp()
         {
             UseGameInstance();
-            TestGameMessages.Use(Objects);
+            _messages = TestGameMessages.Use(Objects);
             TestInventory.UseServerLog(Objects);
             _saved.Clear();
             _db = TestDatabaseClient.Install(Objects);
@@ -224,6 +229,152 @@ namespace OpenMMORPG.Tests
 
             Assert.That(code, Is.EqualTo(AckResponseCode.Success), message.ToString());
             Assert.That(_db.LastRequest<UpdateStorageItemsReq>(nameof(IDatabaseClient.UpdateStorageItemsAsync)).DeleteStorageReservation, Is.False);
+        }
+
+        /// <summary>What a player stands at to open a storage: an NPC, a chest.</summary>
+        private sealed class StoragePoint : IActivatableEntity
+        {
+            public StoragePoint(GameObject gameObject) { EntityGameObject = gameObject; }
+            public Transform EntityTransform => EntityGameObject.transform;
+            public GameObject EntityGameObject { get; }
+            public bool SetAsTargetInOneClick() => true;
+            public bool NotBeingSelectedOnClick() => false;
+            public float GetActivatableDistance() => 5f;
+            public bool ShouldClearTargetAfterActivated() => false;
+            public bool ShouldBeAttackTarget() => false;
+            public bool ShouldNotActivateAfterFollowed() => false;
+            public bool CanActivate() => true;
+            public void OnActivate() { }
+        }
+
+        /// <summary>The player opens a storage, standing at something which lets them.</summary>
+        private void Open(StorageId storageId)
+        {
+            _storage.OpenStorage(Connection, _player, new StoragePoint(Objects.NewGameObject("StoragePoint")), storageId);
+        }
+
+        private bool IsOpen(StorageId storageId)
+        {
+            IDictionary usingStorageClients = (IDictionary)TestReflection.GetField<object>(_storage, "usingStorageClients");
+            return usingStorageClients.Contains(storageId) && ((HashSet<long>)usingStorageClients[storageId]).Contains(Connection);
+        }
+
+        private bool IsHere(StorageId storageId)
+        {
+            return _storage.GetAllStorageItems().ContainsKey(storageId);
+        }
+
+        /// <summary>The part of the map server's cache pass which forgets the guilds' storages.</summary>
+        private void ForgetUnusedGuildStorages()
+        {
+            TestReflection.Invoke(_map, "ForgetUnusedGuildStorages");
+        }
+
+        [Test]
+        public void TheStorageOfAGuildWithNoMemberInTheMapIsForgotten()
+        {
+            StorageId otherGuildStorage = new StorageId(StorageType.Guild, (GuildId + 1).ToString());
+            StorageId otherPlayerStorage = new StorageId(StorageType.Player, "user-2");
+            StorageId chest = new StorageId(StorageType.Building, "chest");
+            foreach (StorageId storageId in new[] { GuildStorage, otherGuildStorage, otherPlayerStorage, chest })
+            {
+                _storage.SetStorageItems(storageId, new List<CharacterItem>() { CharacterItem.Create(_first) });
+            }
+
+            ForgetUnusedGuildStorages();
+
+            Assert.That(_storage.GetAllStorageItems().Keys, Is.EquivalentTo(new[] { GuildStorage, otherPlayerStorage, chest }),
+                "kept, it stays with its items for every guild which ever had a member here");
+        }
+
+        [Test]
+        public void AGuildStorageIsForgottenOnceItsLastMemberHasLeft()
+        {
+            _storage.SetStorageItems(GuildStorage, new List<CharacterItem>() { CharacterItem.Create(_first) });
+            ForgetUnusedGuildStorages();
+            Assert.That(IsHere(GuildStorage), "a member is in the map");
+
+            Assert.That(_users.RemovePlayerCharacter(Connection, out _, out _));
+            ForgetUnusedGuildStorages();
+
+            Assert.That(IsHere(GuildStorage), Is.False);
+        }
+
+        [Test]
+        public void AGuildStorageSomeoneStillHasOpenIsKept()
+        {
+            DatabaseHandsStoragesOut();
+            Open(GuildStorage);
+            Assert.That(IsOpen(GuildStorage));
+            // They left the guild with its storage open
+            _player.GuildId = 0;
+
+            ForgetUnusedGuildStorages();
+
+            Assert.That(IsHere(GuildStorage), "they are shown its items when it changes");
+        }
+
+        [Test]
+        public void AGuildStorageWhichIsBeingReadIsKept()
+        {
+            StorageId otherGuildStorage = new StorageId(StorageType.Guild, (GuildId + 1).ToString());
+            _storage.SetStorageItems(otherGuildStorage, new List<CharacterItem>());
+            TestReflection.Invoke(TestReflection.GetField<object>(_map, "_loadingStorageIds"), "Add", otherGuildStorage);
+
+            ForgetUnusedGuildStorages();
+
+            Assert.That(IsHere(otherGuildStorage), "the request which reads it puts it back; the next pass looks again");
+        }
+
+        [Test]
+        public void OpeningAGuildStorageWhichIsNotHereReadsItFirst()
+        {
+            DatabaseHandsStoragesOut();
+            Assert.That(IsHere(GuildStorage), Is.False);
+
+            Open(GuildStorage);
+
+            Assert.That(IsOpen(GuildStorage));
+            Assert.That(_storage.GetStorageItems(GuildStorage).Where(i => i.dataId != 0).Select(i => i.dataId), Is.EqualTo(new[] { _first.DataId, _second.DataId }),
+                "an empty list here shows the guild an empty storage");
+            Assert.That(Asked(), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void OpeningAGuildStorageGivesBackWhatReadingItReserved()
+        {
+            DatabaseHandsStoragesOut();
+
+            Open(GuildStorage);
+
+            UpdateStorageItemsReq save = _db.LastRequest<UpdateStorageItemsReq>(nameof(IDatabaseClient.UpdateStorageItemsAsync));
+            Assert.That(save.DeleteStorageReservation, "left reserved, nobody can use the guild's storage again");
+            Assert.That(save.StorageItems.Select(i => i.dataId), Is.EqualTo(new[] { _first.DataId, _second.DataId }), "written back as it was read");
+        }
+
+        [Test]
+        public void OpeningAGuildStorageWhichIsHereDoesNotReadItAgain()
+        {
+            DatabaseHandsStoragesOut();
+            _storage.SetStorageItems(GuildStorage, new List<CharacterItem>() { CharacterItem.Create(_first) });
+
+            Open(GuildStorage);
+
+            Assert.That(IsOpen(GuildStorage));
+            Assert.That(Asked(), Is.EqualTo(0));
+            Assert.That(_db.WasCalled(nameof(IDatabaseClient.UpdateStorageItemsAsync)), Is.False);
+        }
+
+        [Test]
+        public void OpeningAGuildStorageAnotherRequestHasIsRefused()
+        {
+            // The database refuses every time, as it does while another request has the storage
+            Open(GuildStorage);
+
+            Assert.That(IsOpen(GuildStorage), Is.False);
+            Assert.That(IsHere(GuildStorage), Is.False, "an empty list left here would be shown as the guild's storage next time");
+            Assert.That(_messages.Messages, Is.EqualTo(new[] { UITextKeys.UI_ERROR_OTHER_GUILD_MEMBER_ACCESSING_STORAGE }));
+            Assert.That(_db.WasCalled(nameof(IDatabaseClient.UpdateStorageItemsAsync)), Is.False, "it was never this request's to write");
         }
     }
 }
