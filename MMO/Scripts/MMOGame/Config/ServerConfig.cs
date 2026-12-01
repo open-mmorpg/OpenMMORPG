@@ -78,5 +78,7 @@ namespace MultiplayerARPG.MMO
         public string databaseManagerAddress;
         public int? databaseManagerPort;
         public int? passwordHashIterations;
+        // Seconds the database server keeps a character or player storage nobody uses (1800 unless set, 0 keeps them all)
+        public int? cacheIdleSeconds;
     }
 }

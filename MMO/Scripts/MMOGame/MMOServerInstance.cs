@@ -753,6 +753,11 @@ namespace MultiplayerARPG.MMO
 
                     // Rounds of the password hash
                     ReadLoginSetting(args, ProcessArguments.ARG_PASSWORD_HASH_ITERATIONS, ref currentServerConfig.passwordHashIterations, ref databaseNetworkManager.passwordHashIterations);
+
+                    // How long the database server keeps what nobody uses
+                    int cacheIdleSeconds = Mathf.RoundToInt(databaseNetworkManager.CacheIdleSeconds);
+                    ReadLoginSetting(args, ProcessArguments.ARG_CACHE_IDLE_SECONDS, ref currentServerConfig.cacheIdleSeconds, ref cacheIdleSeconds);
+                    databaseNetworkManager.CacheIdleSeconds = cacheIdleSeconds;
                 }
 
                 LogFileName = "Log";

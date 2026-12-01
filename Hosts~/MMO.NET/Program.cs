@@ -448,6 +448,11 @@ if (!useCustomDatabaseClient)
 
     // Rounds of the password hash
     ReadLoginSetting(ProcessArguments.CONFIG_PASSWORD_HASH_ITERATIONS, ref databaseNetworkManager.passwordHashIterations);
+
+    // How long the database server keeps what nobody uses
+    int cacheIdleSeconds = (int)Math.Round(databaseNetworkManager.CacheIdleSeconds);
+    ReadLoginSetting(ProcessArguments.CONFIG_CACHE_IDLE_SECONDS, ref cacheIdleSeconds);
+    databaseNetworkManager.CacheIdleSeconds = cacheIdleSeconds;
 }
 
 if (!configFileFound)
