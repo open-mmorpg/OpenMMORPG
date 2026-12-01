@@ -274,6 +274,8 @@ namespace MultiplayerARPG.MMO
             if (ClusterClient.IsNetworkActive)
                 UpdateMapUser(ClusterClient, UpdateUserCharacterMessage.UpdateType.Add, userData);
             base.RegisterPlayerCharacter(connectionId, playerCharacterEntity);
+            // The party or the guild may have been forgotten while the player was entering
+            LoadMissingSocialGroups(playerCharacterEntity);
         }
 #endif
 
