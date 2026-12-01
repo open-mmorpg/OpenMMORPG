@@ -219,6 +219,23 @@ namespace OpenMMORPG.Tests
 
             Assert.That(_guilds.GetGuilds().Select(g => g.id), Is.EquivalentTo(new[] { GuildId + 1 }));
         }
+
+        [Test]
+        public void TheStorageOfAGuildNobodyHereBelongsToIsForgottenWithIt()
+        {
+            MMOServerStorageHandlers storage = _map.gameObject.AddComponent<MMOServerStorageHandlers>();
+            TestReflection.SetProperty(_map, "ServerStorageHandlers", storage);
+            StorageId unused = new StorageId(StorageType.Guild, GuildId.ToString());
+            StorageId used = new StorageId(StorageType.Guild, (GuildId + 1).ToString());
+            storage.SetStorageItems(unused, new System.Collections.Generic.List<CharacterItem>());
+            storage.SetStorageItems(used, new System.Collections.Generic.List<CharacterItem>());
+            Enter(guildId: GuildId + 1);
+
+            UpdateCaches();
+
+            Assert.That(storage.GetAllStorageItems().Keys, Is.EquivalentTo(new[] { used }),
+                "kept, it stays with its items for every guild which ever had a member here");
+        }
     }
 }
 #endif

@@ -216,6 +216,31 @@ namespace MultiplayerARPG.MMO
                     if (guild != null && !_loadedGuildTimes.ContainsKey(guild.id) && !_loadingGuildIds.Contains(guild.id) && !IsGuildInUse(guild.id))
                         ServerGuildHandlers.RemoveGuild(guild.id);
                 }
+                ForgetUnusedGuildStorages();
+            }
+        }
+
+        /// <summary>
+        /// Forgets the storages of the guilds which have no member in this map. Nothing else does: a guild's storage
+        /// which was read once would stay, with its items, for every guild which ever had a member here, until the
+        /// server stops. It is read from the database again when one of them opens it or changes it
+        /// </summary>
+        private void ForgetUnusedGuildStorages()
+        {
+            if (!(ServerStorageHandlers is MMOServerStorageHandlers storageHandlers))
+                return;
+            // The keys of a concurrent dictionary are a copy, so removing while going through them is safe
+            foreach (StorageId storageId in storageHandlers.GetAllStorageItems().Keys)
+            {
+                if (storageId.storageType != StorageType.Guild)
+                    continue;
+                // A request is reading or writing it, it puts it back when it is done. The next pass looks again
+                if (_loadingStorageIds.Contains(storageId) || savingStorageIds.Contains(storageId))
+                    continue;
+                // Not a guild's ID: not one this knows how to ask about, leave it
+                if (!int.TryParse(storageId.storageOwnerId, out int guildId) || IsGuildInUse(guildId))
+                    continue;
+                storageHandlers.RemoveGuildStorage(storageId);
             }
         }
 

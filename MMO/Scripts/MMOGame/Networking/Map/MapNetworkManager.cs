@@ -323,6 +323,14 @@ namespace MultiplayerARPG.MMO
         {
             return storageId.storageType == StorageType.Player && !ServerStorageHandlers.GetAllStorageItems().ContainsKey(storageId);
         }
+
+        /// <summary>
+        /// A guild's storage is forgotten when none of its members is in the map, so one which is not here was not loaded, it is not empty
+        /// </summary>
+        internal bool IsGuildStorageForgotten(StorageId storageId)
+        {
+            return storageId.storageType == StorageType.Guild && !ServerStorageHandlers.GetAllStorageItems().ContainsKey(storageId);
+        }
 #endif
 
 #if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
