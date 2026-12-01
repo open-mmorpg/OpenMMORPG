@@ -106,6 +106,12 @@ namespace OpenMMORPG.Tests
             TestReflection.Invoke(_map, "UpdateSocialGroupCaches", Now);
         }
 
+        /// <summary>What <see cref="MapNetworkManager.RegisterPlayerCharacter"/> does for the player's party and guild once they are registered.</summary>
+        private void Registered(PlayerCharacterData player)
+        {
+            TestReflection.Invoke(_map, "LoadMissingSocialGroups", player);
+        }
+
         [Test]
         public void ACachedPartyNobodyHereBelongsToIsForgottenInsteadOfReloaded()
         {
@@ -235,6 +241,63 @@ namespace OpenMMORPG.Tests
 
             Assert.That(storage.GetAllStorageItems().Keys, Is.EquivalentTo(new[] { used }),
                 "kept, it stays with its items for every guild which ever had a member here");
+        }
+
+        [Test]
+        public void APartyForgottenWhileAMemberWasEnteringIsLoadedWhenTheyAreRegistered()
+        {
+            // Entering found the party here and did not load it; it ran out before the member was registered,
+            // while nobody here was registered as belonging to it
+            CacheLoadedParty(PartyId, MapNetworkManager.PARTY_CACHE_EXPIRING + 1f);
+            UpdateCaches();
+            Assert.That(_parties.ContainsParty(PartyId), Is.False);
+
+            PlayerCharacterData member = Enter(partyId: PartyId);
+            Registered(member);
+
+            Assert.That(_db.LastRequest<GetPartyReq>(nameof(IDatabaseClient.GetPartyAsync)).PartyId, Is.EqualTo(PartyId));
+            Assert.That(_parties.ContainsParty(PartyId), "without it the member has no party chat or shared experience in this map");
+            Assert.That(LoadedTimes("_loadedPartyTimes").Contains(PartyId), "the pass would not reload it when it runs out again");
+        }
+
+        [Test]
+        public void APartyMadeInThisMapAndForgottenWhileAMemberWasEnteringIsLoadedWhenTheyAreRegistered()
+        {
+            _parties.SetParty(PartyId, NewParty(PartyId));
+            UpdateCaches();
+            Assert.That(_parties.ContainsParty(PartyId), Is.False);
+
+            Registered(Enter(partyId: PartyId));
+
+            Assert.That(_parties.ContainsParty(PartyId));
+        }
+
+        [Test]
+        public void AGuildForgottenWhileAMemberWasEnteringIsLoadedWhenTheyAreRegistered()
+        {
+            CacheLoadedGuild(GuildId, MapNetworkManager.GUILD_CACHE_EXPIRING + 1f);
+            UpdateCaches();
+            Assert.That(_guilds.ContainsGuild(GuildId), Is.False);
+
+            PlayerCharacterData member = Enter(guildId: GuildId);
+            Registered(member);
+
+            Assert.That(_db.LastRequest<GetGuildReq>(nameof(IDatabaseClient.GetGuildAsync)).GuildId, Is.EqualTo(GuildId));
+            Assert.That(_guilds.ContainsGuild(GuildId), "without it the member has no guild chat or shared experience in this map");
+            Assert.That(LoadedTimes("_loadedGuildTimes").Contains(GuildId));
+        }
+
+        [Test]
+        public void RegisteringAPlayerWhosePartyAndGuildAreHereLoadsNothing()
+        {
+            CacheLoadedParty(PartyId, 10f);
+            CacheLoadedGuild(GuildId, 10f);
+
+            Registered(Enter(partyId: PartyId, guildId: GuildId));
+            Registered(Enter());
+
+            Assert.That(_db.WasCalled(nameof(IDatabaseClient.GetPartyAsync)), Is.False);
+            Assert.That(_db.WasCalled(nameof(IDatabaseClient.GetGuildAsync)), Is.False);
         }
     }
 }

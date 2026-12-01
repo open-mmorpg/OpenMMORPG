@@ -245,6 +245,22 @@ namespace MultiplayerARPG.MMO
         }
 
         /// <summary>
+        /// Loads the party and the guild of a player who was just registered, when this map does not have them.
+        /// Entering does not load one this map already has, and until the player is registered nobody here counts as
+        /// belonging to it, so the pass above can forget it in between. Nothing else would load it again while the
+        /// player stays, and the map would go without it: no party or guild chat, no shared experience
+        /// </summary>
+        private void LoadMissingSocialGroups(IPlayerCharacterData playerCharacter)
+        {
+            if (playerCharacter == null)
+                return;
+            if (playerCharacter.PartyId > 0 && !ServerPartyHandlers.ContainsParty(playerCharacter.PartyId))
+                LoadPartyRoutine(playerCharacter.PartyId).Forget();
+            if (playerCharacter.GuildId > 0 && !ServerGuildHandlers.ContainsGuild(playerCharacter.GuildId))
+                LoadGuildRoutine(playerCharacter.GuildId).Forget();
+        }
+
+        /// <summary>
         /// Is a member of the party in this map, or someone who was invited to it?
         /// </summary>
         private bool IsPartyInUse(int partyId)
