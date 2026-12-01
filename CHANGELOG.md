@@ -3,6 +3,60 @@
 What changed in each release of Open MMORPG, newest first. To update, use
 **Tools > Open MMORPG > Update > Check for Updates**, or import the new package over your project.
 
+## 1.5.3 (2026-12-01)
+
+Rebuild your servers and clients. Project settings, the demo and the HDRP content are unchanged.
+
+Most of these are memory that grew for as long as a server ran. They were found by running the demo
+servers for hours under bot clients.
+
+- **Guild storage works after its first use.** Nothing released the database's reservation of a
+  guild's storage, so every later request for it was refused. The map server asked again at once,
+  for ever, and kept each request in memory. Each update now releases the storage, and one that
+  stays reserved is refused after 30 tries with the "another guild member is using the storage"
+  message.
+- **The database cache forgets what nobody uses.** A character, an account's list of characters or
+  a player's storage that nothing reads or writes for `cacheIdleSeconds` is removed, and read from
+  the database again when it is asked for. The default is 1800 seconds, and `0` keeps everything.
+  It is a field on the Database Network Manager, a `serverConfig.json` key and the
+  `-cacheIdleSeconds` argument. The database web API has `CacheIdleSeconds` in `appsettings.json`.
+- **Map servers forget what nobody in the map uses.** A player's storage goes when they leave. A
+  guild's storage goes when none of its members is in the map. A party or guild goes when nobody in
+  the map belongs to it, where before it was reloaded every few minutes until the server stopped.
+  Each is loaded again when it is needed. Opening a guild's storage now reads it from the database
+  first, so the first open in a map shows what is in it.
+- **Action animations** no longer leave a playable in the character's animation graph for every
+  attack, skill or hit. This was on the server and on every client that could see the character.
+- Material copies made for body parts are destroyed with the model.
+- Servers let go of the following when they are no longer needed:
+  - the hit validations and damage records of attackers that have left
+  - chat flood stats that no longer matter
+  - day-old "last online" marks
+  - the last attacker held by a pooled missile or damage area
+- The grid interest manager no longer loses its native result lists when a pass throws or runs twice
+  before `LateUpdate`.
+- A user could stay marked as logged in with no connection. This happened when a second user signed
+  in on the same connection, or a login finished after its connection closed. Connection ids are
+  reused, so that user's next login could kick another player.
+- A kept character whose player came back and left again while it was loading is despawned. Before,
+  it stayed in the map with no owner.
+- Characters on another map server are marked as online. They were marked under their user id,
+  which nothing looks up.
+- Taking an item from a storage slot that does not exist is refused with "invalid item index", not
+  an internal server error.
+- A player entering a map no longer loses their party or guild there when its cache runs out during
+  the entry.
+
+For custom server code:
+
+- A map server no longer keeps every player's and guild's storage, so load a storage before you read
+  it, as the kit's storage handlers do. One that is not loaded reads as empty, and writing it back
+  would empty it.
+- Reading a guild's storage with `GetStorageItemsAsync` reserves it. Writing it back with
+  `UpdateStorageItemsAsync` and `DeleteStorageReservation` set releases it.
+- A party or guild nobody in the map belongs to is not in `ServerPartyHandlers` or
+  `ServerGuildHandlers` until a member enters.
+
 ## 1.5.2 (2026-11-28)
 
 Rebuild your servers. Project settings and the HDRP content are unchanged.
