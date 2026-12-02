@@ -169,7 +169,7 @@ namespace MultiplayerARPG
 
             Singleton.ShowMessageDialog(
                 LanguageManager.GetText(UITextKeys.UI_LABEL_DISCONNECTED.ToString()),
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                 $"{errorMessage}\nRsn: {reason}\nErr: {socketErrorCode}\nMsg: {message}\nSrc: {source}",
 #else
                 LanguageManager.GetText(errorMessage.ToString()),

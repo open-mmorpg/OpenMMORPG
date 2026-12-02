@@ -80,7 +80,7 @@ namespace LiteNetLibManager.Serialization
 
                         if (!ValidateWriterMethod(method, out string error))
                         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                             Debug.LogWarning($"Invalid writer method {type.Name}.{method.Name}: {error}");
 #endif
                             continue;
@@ -112,7 +112,7 @@ namespace LiteNetLibManager.Serialization
             // Check return type
             if (method.ReturnType != typeof(void))
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                 error = $"Method must return void, but returns {method.ReturnType.Name}";
 #endif
                 return false;
@@ -122,7 +122,7 @@ namespace LiteNetLibManager.Serialization
             ParameterInfo[] parameters = method.GetParameters();
             if (parameters.Length != 2)
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                 error = $"Method must have exactly 2 parameters, but has {parameters.Length}";
 #endif
                 return false;
@@ -131,7 +131,7 @@ namespace LiteNetLibManager.Serialization
             // Check first parameter type
             if (parameters[0].ParameterType != typeof(NetDataWriter))
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                 error = $"First parameter must be NetDataWriter, but is {parameters[0].ParameterType.Name}";
 #endif
                 return false;
@@ -140,7 +140,7 @@ namespace LiteNetLibManager.Serialization
             // Check second parameter type
             if (parameters[1].ParameterType != typeof(object))
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                 error = $"Second parameter must be object, but is {parameters[1].ParameterType.Name}";
 #endif
                 return false;

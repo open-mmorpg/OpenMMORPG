@@ -153,7 +153,7 @@ namespace Insthync.AddressableAssetTools
             // Check if the asset is actually marked as Addressable
             if (!assetRef.IsDataValid())
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                 Debug.LogWarning($"Asset is not marked as Addressable: {runtimeKey}. Ignoring load.");
 #endif
                 return null;
@@ -198,7 +198,7 @@ namespace Insthync.AddressableAssetTools
             }
             catch (System.Exception ex)
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                 Debug.LogError($"Failed to load addressable asset asynchronously: {runtimeKey}, {ex.Message}\n{ex.StackTrace}");
 #endif
                 if (handler.IsValid())
@@ -225,7 +225,7 @@ namespace Insthync.AddressableAssetTools
             // Check if the asset is actually marked as Addressable
             if (!assetRef.IsDataValid())
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                 Debug.LogWarning($"Asset is not marked as Addressable: {runtimeKey}. Ignoring load.");
 #endif
                 return null;
@@ -242,7 +242,7 @@ namespace Insthync.AddressableAssetTools
             }
             catch (System.Exception ex)
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                 Debug.LogError($"Failed to load addressable asset: {runtimeKey}, {ex.Message}\n{ex.StackTrace}");
 #endif
                 if (handler.IsValid())
@@ -574,7 +574,7 @@ namespace Insthync.AddressableAssetTools
                     Addressables.Release(handle);
             }
             s_loadedAssets.Remove(runtimeKey);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
             Debug.Log($"Released addressable asset: {runtimeKey}");
 #endif
         }

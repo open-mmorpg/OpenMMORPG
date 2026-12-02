@@ -389,7 +389,7 @@ namespace MultiplayerARPG
             int indexOfModelColorSetting = model.indexOfModel;
             if (indexOfModelColorSetting >= colorOption.modelColorSettings.Length)
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                 Debug.LogError("Invalid index of model color setting, will use the latest one. This message won't be written in build to improve performance", this);
 #endif
                 indexOfModelColorSetting = colorOption.modelColorSettings.Length - 1;

@@ -78,7 +78,7 @@ namespace LiteNetLibManager.Serialization
 
                         if (!ValidateReaderMethod(method, out string error))
                         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                             Debug.LogWarning($"Invalid reader method {type.Name}.{method.Name}: {error}");
 #endif
                             continue;
@@ -109,7 +109,7 @@ namespace LiteNetLibManager.Serialization
 
             if (method.ReturnType != typeof(object))
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                 error = $"Method must return object, but returns {method.ReturnType.Name}";
 #endif
                 return false;
@@ -118,7 +118,7 @@ namespace LiteNetLibManager.Serialization
             ParameterInfo[] parameters = method.GetParameters();
             if (parameters.Length != 1)
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                 error = $"Method must have exactly 1 parameter, but has {parameters.Length}";
 #endif
                 return false;
@@ -126,7 +126,7 @@ namespace LiteNetLibManager.Serialization
 
             if (parameters[0].ParameterType != typeof(NetDataReader))
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                 error = $"First parameter must be NetDataReader, but is {parameters[0].ParameterType.Name}";
 #endif
                 return false;
