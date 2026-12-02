@@ -1,11 +1,11 @@
-﻿#if NET || NETCOREAPP
+﻿#if (NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER
 using Microsoft.Data.Sqlite;
 #elif (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
 using Mono.Data.Sqlite;
 #endif
 using System.Collections.Generic;
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
 using Cysharp.Threading.Tasks;
 namespace MultiplayerARPG.MMO
 {

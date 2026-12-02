@@ -118,7 +118,7 @@ namespace MultiplayerARPG.MMO
                 database = databaseOptions[index];
         }
 
-#if NET || NETCOREAPP
+#if (NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER
         public DatabaseNetworkManager() : base()
         {
             Initialize();
@@ -160,12 +160,12 @@ namespace MultiplayerARPG.MMO
                 Logging.Log($"[DatabaseNetworkManager] {seconds} seconds before quit.");
 #if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
                 await UniTask.Delay(1000);
-#elif NET || NETCOREAPP
+#elif (NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER
                 await Task.Delay(1000);
 #endif
                 seconds--;
             } while (seconds > 0);
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             await FlushCharacterSavesAsync();
 #endif
             await UniTask.Yield();
@@ -182,7 +182,7 @@ namespace MultiplayerARPG.MMO
 #if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
             Database.Initialize();
 #endif
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             ApplyPasswordHashIterations();
             await Database.DoMigration();
 
@@ -203,7 +203,7 @@ namespace MultiplayerARPG.MMO
 #endif
         }
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         protected void ApplyPasswordHashIterations()
         {
             if (passwordHashIterations > 0 && Database.UserLoginManager is DefaultDatabaseUserLogin userLogin)
@@ -397,7 +397,7 @@ namespace MultiplayerARPG.MMO
         }
 #endif
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         /// <summary>
         /// Client: set while connected, tells whether the database server accepted this server
         /// </summary>
@@ -491,7 +491,7 @@ namespace MultiplayerARPG.MMO
         /// </summary>
         protected UniTaskVoid HandleServerAuthenticate(RequestHandlerData requestHandler, DbServerAuthenticateMessage request, RequestProceedResultDelegate<EmptyMessage> result)
         {
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             long connectionId = requestHandler.ConnectionId;
             DatabaseServerHandler serverHandler = Server as DatabaseServerHandler;
             if (serverHandler == null)
@@ -536,7 +536,7 @@ namespace MultiplayerARPG.MMO
 
         protected override void RegisterMessages()
         {
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             // Every packet to the database server passes a gate before any handler sees it, see `DatabaseServerHandler`.
             // The handlers below, and the ones addons add, are registered to it
             Server = new DatabaseServerHandler(this);

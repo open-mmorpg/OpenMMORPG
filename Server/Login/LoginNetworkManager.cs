@@ -34,7 +34,7 @@ namespace MultiplayerARPG.MMO
 #endif
         public string loginServerAddress = "127.0.0.1";
 
-#if NET || NETCOREAPP
+#if (NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER
         // A .NET host has no MMOServerInstance: it sets these itself. The login server runs in
         // the same process as the central server, because it reads its channels and cluster server.
         public IDatabaseClient DatabaseClient { get; set; }
@@ -59,7 +59,7 @@ namespace MultiplayerARPG.MMO
             }
         }
 #endif
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         private ClusterServer clusterServer = null;
         public ClusterServer ClusterServer
         {
@@ -80,7 +80,7 @@ namespace MultiplayerARPG.MMO
         public string RefId { get { return string.Empty; } }
         public CentralServerPeerType PeerType { get { return CentralServerPeerType.LoginServer; } }
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         //Login Queue
         private readonly Queue<LoginQueueEntry> loginQueue = new();
 #endif
@@ -93,7 +93,7 @@ namespace MultiplayerARPG.MMO
         private int activeLogins = 0;
 
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         // User peers (Login / Register / Manager characters)
         protected readonly ConcurrentDictionary<long, CentralUserPeerInfo> _userPeers = new ConcurrentDictionary<long, CentralUserPeerInfo>();
         protected readonly ConcurrentDictionary<string, CentralUserPeerInfo> _userPeersByUserId = new ConcurrentDictionary<string, CentralUserPeerInfo>();
@@ -123,7 +123,7 @@ namespace MultiplayerARPG.MMO
 #endif
         public LoginFloodProtectionSettings floodProtection = new LoginFloodProtectionSettings();
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         private LoginFloodGuard _floodGuard;
         /// <summary>Applies the `floodProtection` limits. Made on first use and thrown away when the server stops.</summary>
         public LoginFloodGuard FloodGuard
@@ -145,7 +145,7 @@ namespace MultiplayerARPG.MMO
         public System.Action<DisconnectReason, SocketError, UITextKeys> onClientDisconnected;
         public System.Action onClientStopped;
 
-#if NET || NETCOREAPP
+#if (NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER
         public LoginNetworkManager() : base()
         {
             Initialize();
@@ -172,7 +172,7 @@ namespace MultiplayerARPG.MMO
         protected virtual void Initialize()
         {
             useWebSocket = false;
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             ClusterClient = new ClusterClient(this);
             ClusterClient.onResponseAppServerRegister = OnResponseAppServerRegister;
             ClusterClient.onResponseAppServerAddress = OnResponseAppServerAddress;
@@ -219,7 +219,7 @@ namespace MultiplayerARPG.MMO
             this.InvokeInstanceDevExtMethods("RegisterMessages");
         }
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         private void OnResponseAppServerAddress(AckResponseCode responseCode, CentralServerPeerInfo peerInfo)
         {
             if (responseCode != AckResponseCode.Success)
@@ -256,7 +256,7 @@ namespace MultiplayerARPG.MMO
             where TRequest : INetSerializable, new()
             where TResponse : INetSerializable, new()
         {
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             return (requestHandler, request, result) =>
             {
                 if (FloodGuard.AllowRequest(requestHandler.ConnectionId) != LoginFloodGuard.Verdict.Allowed)
@@ -271,7 +271,7 @@ namespace MultiplayerARPG.MMO
 #endif
         }
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         /// <summary>
         /// The address a client connected from, or null when the transport cannot tell (the
         /// WebSocket transport keeps it to itself). The flood limits then count each such
@@ -312,7 +312,7 @@ namespace MultiplayerARPG.MMO
             if (!IsServer)
                 return;
             ServerSendPacket(connectionId, 0, DeliveryMethod.ReliableOrdered, MMOMessageTypes.Disconnect, (writer) => writer.PutBytesWithLength(data));
-#if NET || NETCOREAPP
+#if (NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER
             await Task.Delay(500);
 #else
             await UniTask.Delay(500);
@@ -324,7 +324,7 @@ namespace MultiplayerARPG.MMO
         protected virtual void Clean()
         {
             this.InvokeInstanceDevExtMethods("Clean");
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             _userPeers.Clear();
             _userPeersByUserId.Clear();
             _mapServerConnectionIdsBySceneName.Clear();
@@ -333,7 +333,7 @@ namespace MultiplayerARPG.MMO
 #endif
         }
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         public override void OnStartServer()
         {
             this.InvokeInstanceDevExtMethods("OnStartServer");
@@ -342,7 +342,7 @@ namespace MultiplayerARPG.MMO
         }
 #endif
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         public override void OnStopServer()
         {
             ClusterClient.OnAppStop();
@@ -367,7 +367,7 @@ namespace MultiplayerARPG.MMO
         }
 
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         protected override void Update()
         {
             base.Update();
@@ -426,7 +426,7 @@ namespace MultiplayerARPG.MMO
         public override void OnPeerConnected(long connectionId)
         {
             base.OnPeerConnected(connectionId);
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             // Its address already has its share of connections: tell it why, then drop it
             if (!FloodGuard.ConnectionOpened(connectionId, GetRemoteAddress(connectionId)))
                 KickClient(connectionId, UITextKeys.UI_ERROR_TOO_MANY_REQUESTS);
@@ -436,7 +436,7 @@ namespace MultiplayerARPG.MMO
         public override void OnPeerDisconnected(long connectionId, DisconnectReason reason, SocketError socketError)
         {
             RemoveUserPeerByConnectionId(connectionId, out _);
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             FloodGuard.ConnectionClosed(connectionId);
 #endif
         }
@@ -452,7 +452,7 @@ namespace MultiplayerARPG.MMO
 
         public bool RemoveUserPeerByConnectionId(long connectionId, out CentralUserPeerInfo userPeerInfo)
         {
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             if (_userPeers.TryRemove(connectionId, out userPeerInfo))
             {
                 // Only its own entry: the user may be logged in on another connection by now
@@ -470,7 +470,7 @@ namespace MultiplayerARPG.MMO
 
         public bool RemoveUserPeerByUserId(string userId, out CentralUserPeerInfo userPeerInfo)
         {
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             if (_userPeersByUserId.TryRemove(userId, out userPeerInfo))
             {
                 // Only its own entry: connection IDs are used again, so it may belong to another user by now
@@ -485,7 +485,7 @@ namespace MultiplayerARPG.MMO
 #endif
         }
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         /// <summary>
         /// Is this user the one who is logged in on this connection?
         /// </summary>
@@ -514,7 +514,7 @@ namespace MultiplayerARPG.MMO
         }
 #endif
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         public void KickUser(string userId, UITextKeys message)
         {
             ClusterClient.SendPacket(0, DeliveryMethod.ReliableUnordered, MMOMessageTypes.KickUser, (writer) =>
@@ -525,7 +525,7 @@ namespace MultiplayerARPG.MMO
         }
 #endif
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         public void PlayerCharacterRemoved(string userId, string characterId)
         {
             ClusterClient.SendPacket(0, DeliveryMethod.ReliableUnordered, MMOMessageTypes.PlayerCharacterRemoved, (writer) =>
@@ -539,7 +539,7 @@ namespace MultiplayerARPG.MMO
 
         public async UniTask<List<ChannelEntry>> GetChannels()
         {
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
 
             AsyncResponseData<ResponseChannelsMessage> result = await ClusterClient.SendRequestAsync<EmptyMessage, ResponseChannelsMessage>(MMORequestTypes.Channels, new EmptyMessage());
 
@@ -551,7 +551,7 @@ namespace MultiplayerARPG.MMO
 
         public async UniTask<bool> MapContainsUser(string userId)
         {
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             AsyncResponseData<ResponseFindOnlineUserMessage> result = await ClusterClient.SendRequestAsync<RequestFindOnlineUserMessage, ResponseFindOnlineUserMessage>(MMORequestTypes.FindOnlineUser, new RequestFindOnlineUserMessage()
             {
                 userId = userId,
@@ -567,7 +567,7 @@ namespace MultiplayerARPG.MMO
         public async UniTask<bool> ConfirmDespawnCharacter(string userId)
         {
             bool allDone = true;
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
 
             AsyncResponseData<EmptyMessage> result = await ClusterClient.SendRequestAsync<RequestForceDespawnCharacterMessage, EmptyMessage>(MMORequestTypes.ForceDespawnCharacter, new RequestForceDespawnCharacterMessage()
             {
@@ -586,7 +586,7 @@ namespace MultiplayerARPG.MMO
         public async UniTask<bool> ConfirmCanConnectToChannel(string channelId)
         {
             bool canConnect = true;
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
 
             AsyncResponseData<EmptyMessage> result = await ClusterClient.SendRequestAsync<RequestCheckChannelsLimit, EmptyMessage>(MMORequestTypes.CheckChannelsLimit, new RequestCheckChannelsLimit()
             {
@@ -601,7 +601,7 @@ namespace MultiplayerARPG.MMO
 
         }
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
 
         bool ProcessResponseCode(AckResponseCode responseCode)
         {

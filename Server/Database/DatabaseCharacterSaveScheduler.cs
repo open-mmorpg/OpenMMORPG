@@ -7,7 +7,7 @@ namespace MultiplayerARPG.MMO
 {
     public sealed class DatabaseCharacterSaveScheduler
     {
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         private sealed class PendingCharacterSave
         {
             public string CharacterId;
@@ -202,7 +202,7 @@ namespace MultiplayerARPG.MMO
             {
                 try
                 {
-#if NET || NETCOREAPP
+#if (NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER
                     await System.Threading.Tasks.Task.Delay(_tickMilliseconds);
 #else
                     await UniTask.Delay(_tickMilliseconds);

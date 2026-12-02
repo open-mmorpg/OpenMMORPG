@@ -58,7 +58,7 @@ namespace MultiplayerARPG.MMO
             EmptyMessage request,
             RequestProceedResultDelegate<ResponseCharactersMessage> result)
         {
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             long connectionId = requestHandler.ConnectionId;
             if (!_userPeers.TryGetValue(connectionId, out CentralUserPeerInfo userPeerInfo))
             {
@@ -94,7 +94,7 @@ namespace MultiplayerARPG.MMO
             RequestCreateCharacterMessage request,
             RequestProceedResultDelegate<ResponseCreateCharacterMessage> result)
         {
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             // Logged in first: a connection that is not may not have the database asked anything
             if (!_userPeers.TryGetValue(requestHandler.ConnectionId, out CentralUserPeerInfo userPeerInfo))
             {
@@ -125,7 +125,7 @@ namespace MultiplayerARPG.MMO
 #endif
         }
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         private async UniTask CreateCharacter(
             RequestHandlerData requestHandler,
             RequestCreateCharacterMessage request,
@@ -264,7 +264,7 @@ namespace MultiplayerARPG.MMO
 
         private void DeserializeCreateCharacterExtra(PlayerCharacterData characterData, NetDataReader reader)
         {
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             this.InvokeInstanceDevExtMethods("DeserializeCreateCharacterExtra", characterData, reader);
 #endif
         }
@@ -274,7 +274,7 @@ namespace MultiplayerARPG.MMO
             RequestDeleteCharacterMessage request,
             RequestProceedResultDelegate<ResponseDeleteCharacterMessage> result)
         {
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             long connectionId = requestHandler.ConnectionId;
             if (!_userPeers.TryGetValue(connectionId, out CentralUserPeerInfo userPeerInfo))
             {
@@ -309,7 +309,7 @@ namespace MultiplayerARPG.MMO
             RequestSelectCharacterMessage request,
             RequestProceedResultDelegate<ResponseSelectCharacterMessage> result)
         {
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             long connectionId = requestHandler.ConnectionId;
             if (!_userPeers.TryGetValue(connectionId, out CentralUserPeerInfo userPeerInfo))
             {
@@ -395,7 +395,7 @@ namespace MultiplayerARPG.MMO
 #endif
         }
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         public bool TryGetMapServer(string channelId, string mapName, out CentralServerPeerInfo peerInfo)
         {
             string key = PeerInfoExtensions.GetPeerInfoKey(channelId, mapName);

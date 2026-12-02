@@ -10,7 +10,7 @@ namespace MultiplayerARPG.MMO
             return GenericUtils.GetUniqueId();
         }
 
-#if !NET && !NETCOREAPP
+#if UNITY_5_3_OR_NEWER || (!NET && !NETCOREAPP)
         // These two read Unity game data (GameInstance). A .NET host supplies its own versions
         // in another part of this partial class.
         public bool CanCreateCharacter(ref int dataId, ref int entityId, ref int factionId, IList<CharacterDataBoolean> publicBools, IList<CharacterDataInt32> publicInts, IList<CharacterDataFloat32> publicFloats, out UITextKeys errorMessage)
