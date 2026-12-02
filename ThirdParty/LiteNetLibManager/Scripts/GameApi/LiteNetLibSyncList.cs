@@ -6,6 +6,7 @@ using UnityEngine;
 
 namespace LiteNetLibManager
 {
+    [Serializable]
     public abstract class LiteNetLibSyncList : LiteNetLibSyncElement
     {
         public override byte ElementType => SyncElementTypes.SyncList;
@@ -39,6 +40,7 @@ namespace LiteNetLibManager
         internal abstract void WriteFullStateAsOperations(NetDataWriter writer);
     }
 
+    [Serializable]
     public class LiteNetLibSyncList<TType> : LiteNetLibSyncList, IList<TType>
     {
         protected struct OperationEntry
