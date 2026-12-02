@@ -82,6 +82,7 @@ namespace MultiplayerARPG
         [Category(200, "Debugging", false)]
         [FormerlySerializedAs("debugFovColor")]
         public Color debugDamageLaunchingColor = new Color(0, 1, 0, 0.04f);
+        [System.NonSerialized]
         public DebugDamageLaunch debugDamageLaunchData;
 #endif
 

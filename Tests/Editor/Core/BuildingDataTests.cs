@@ -145,8 +145,10 @@ namespace OpenMMORPG.Tests
             string path = TempSavePath();
             try
             {
+#pragma warning disable UAC0023 // Writes a world save the way the kit did before PersistentSaveFile, to read it back.
                 using (FileStream file = File.Open(path, FileMode.Create))
                     WorldSaveFormatter().Serialize(file, world);
+#pragma warning restore UAC0023
 
                 WorldSaveData loaded = new WorldSaveData();
                 loaded.LoadFromFile(path);
