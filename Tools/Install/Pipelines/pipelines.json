@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kitVersion": "dev",
-  "builtFrom": "f5ac10f1cbbc",
+  "builtFrom": "b97c7430c41b",
   "prefix": "Assets/OpenMMORPG",
   "pipelines": [
     {
@@ -622,7 +622,11 @@
         },
         {
           "path": "ThirdParty/GraphicSettings/Scripts/BaseUrpSetting.cs",
-          "hash": "eec5cade1d64c2b5274af5ea585f3dd9878e2388"
+          "hash": "becd886fab1c5ff3954e48dc2eca49fec426c88d"
+        },
+        {
+          "path": "ThirdParty/GraphicSettings/Scripts/ShadowsSetting.cs",
+          "hash": "611a2f13e1b89e66ead86bbdb37f013e430e93e1"
         },
         {
           "path": "ThirdParty/GraphicSettings/Scripts/UrpAntiAliasingSetting.cs",
@@ -638,11 +642,11 @@
         },
         {
           "path": "ThirdParty/GraphicSettings/Scripts/UrpShadowCascadeSetting.cs",
-          "hash": "8828a5422619db5bbd43041652c678e983881006"
+          "hash": "fc1d8648eaf33f9c27a215d5a265f8967c4d4811"
         },
         {
           "path": "ThirdParty/GraphicSettings/Scripts/UrpShadowDistanceSetting.cs",
-          "hash": "1192cb65873d28d735d9bd2acefcf3654217935c"
+          "hash": "14070759ebb9f6bd1f005eb6c194cd60b0457210"
         },
         {
           "path": "ThirdParty/GraphicSettings/Scripts/UrpShadowResolutionSetting.cs",
@@ -1373,6 +1377,10 @@
         {
           "path": "ThirdParty/GraphicSettings/Scripts/HdrpGraphicRuntime.cs",
           "hash": "1d1d52739b3c44ad6c2a87a4bbb36b26776ffd06"
+        },
+        {
+          "path": "ThirdParty/GraphicSettings/Scripts/ShadowsSetting.cs",
+          "hash": "fca9b2ea3b8ff803a30dccd3bd31f836b2951742"
         },
         {
           "path": "ThirdParty/GraphicSettings/Scripts/UrpAntiAliasingSetting.cs",
