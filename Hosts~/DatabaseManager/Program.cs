@@ -39,6 +39,8 @@ switch (cacheManager)
         builder.Services.AddSingleton<IDatabaseCache, LocalDatabaseCache>();
         break;
 }
+// Forgets what nobody uses anymore (CacheIdleSeconds)
+builder.Services.AddHostedService<IdleCacheCleaner>();
 
 // Database server
 if (!int.TryParse(builder.Configuration["DatabaseServer"], out int databaseServer))

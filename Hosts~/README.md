@@ -83,6 +83,11 @@ can be on the login and character screens at once.
 argument as a Unity server's. Each hash stores its own rounds, so changing the setting keeps every
 account working; an account's hash is replaced the next time it logs in.
 
+`cacheIdleSeconds` (1800) is how long the database server keeps a character, an account's list of
+characters or a player's storage that nothing reads or writes, the same key and argument as a Unity
+server's. It is read from the database again when it is asked for. `0` keeps everything until the
+server stops.
+
 Unlike the Unity spawner, the .NET map spawner cannot fall back to every map in `GameInstance`,
 because it has no game data: list the map ids in `spawnMaps`.
 
@@ -122,7 +127,8 @@ It listens on `http://localhost:5757`, uses SQLite by default and checks every c
 Point servers at it with `useCustomDatabaseClient` plus `dbApiUrl` / `dbSecretKey`, or with the
 `RestDatabaseClient` on a Unity server. It accepts both `http://host:5757/api/<route>` (the client's
 default) and `http://host:5757/<route>`. In the Development environment, `dotnet run`'s default,
-Swagger UI is at `/__dev/api`.
+Swagger UI is at `/__dev/api`. `CacheIdleSeconds` (1800) works as `cacheIdleSeconds` does on the
+database server, for the in-process cache; Redis entries expire by themselves.
 
 Before exposing it, change `ApiSecretKey` and put it behind TLS: a reverse proxy, or an `https://`
 URL in `Urls` with a certificate configured for Kestrel.

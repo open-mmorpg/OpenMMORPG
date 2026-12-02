@@ -152,6 +152,9 @@ namespace MultiplayerARPG.MMO
         public const string ARG_DATABASE_PORT = "-" + CONFIG_DATABASE_PORT;
         public const string CONFIG_PASSWORD_HASH_ITERATIONS = "passwordHashIterations";
         public const string ARG_PASSWORD_HASH_ITERATIONS = "-" + CONFIG_PASSWORD_HASH_ITERATIONS;
+        // Seconds the database server keeps a character or player storage nobody uses, see `DatabaseNetworkManager.CacheIdleSeconds`
+        public const string CONFIG_CACHE_IDLE_SECONDS = "cacheIdleSeconds";
+        public const string ARG_CACHE_IDLE_SECONDS = "-" + CONFIG_CACHE_IDLE_SECONDS;
         // Start servers
         public const string CONFIG_START_LOGIN_SERVER = "startLoginServer";
         public const string ARG_START_LOGIN_SERVER = "-" + CONFIG_START_LOGIN_SERVER;
