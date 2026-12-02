@@ -89,7 +89,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          notes="Import \`$PACKAGE_NAME\` into a Unity 6000.3 project, then run Tools > Open MMORPG > Install > Import Project Settings. In an HDRP project, Tools > Open MMORPG > Install > Render Pipeline Content installs the HDRP version of the demo (the window opens by itself).
+          notes="Import \`$PACKAGE_NAME\` into a Unity 6000.0 or newer project, then run Tools > Open MMORPG > Install > Import Project Settings. In an HDRP project, Tools > Open MMORPG > Install > Render Pipeline Content installs the HDRP version of the demo (the window opens by itself).
 
           This archive is the Asset Store build: the complete kit, with its Unity package dependencies embedded so they are added on import."
           if gh release view "$TAG" >/dev/null 2>&1; then

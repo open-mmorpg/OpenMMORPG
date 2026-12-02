@@ -50,7 +50,7 @@ All entity movement data processing converted from monothreaded per-entity updat
 
 ## Quick Start
 
-Open MMORPG targets **Unity 6000.3** or newer and runs on the **Universal Render Pipeline (URP)** or the **High Definition Render Pipeline (HDRP)**. The kit's code is the same for both; the demo's materials, shaders, scenes, lights and cameras are not, so the kit carries both versions and installs the one that matches your project (see **Choose your render pipeline** below). Importing the kit adds URP and the other Unity packages it needs so that it compiles before anything is chosen.
+Open MMORPG targets **Unity 6000.0** (Unity 6 LTS) or newer and runs on the **Universal Render Pipeline (URP)** or the **High Definition Render Pipeline (HDRP)**. The kit's code is the same for both; the demo's materials, shaders, scenes, lights and cameras are not, so the kit carries both versions and installs the one that matches your project (see **Choose your render pipeline** below). Importing the kit adds URP and the other Unity packages it needs so that it compiles before anything is chosen.
 
 1. **Import the kit**
 
