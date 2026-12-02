@@ -2,13 +2,13 @@
 using UnityEngine;
 #endif
 
-#if NET || NETCOREAPP
+#if (NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER
 using Microsoft.Data.Sqlite;
 #elif (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
 using Mono.Data.Sqlite;
 #endif
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
 using Cysharp.Threading.Tasks;
 using Insthync.DevExtension;
 using Newtonsoft.Json;
@@ -34,12 +34,12 @@ namespace MultiplayerARPG.MMO
         private string editorDbPath = "./mmorpgtemplate.sqlite3";
 #endif
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
 #nullable enable
         private SqliteConnection? _connection;
 #nullable restore
 
-#if NET || NETCOREAPP || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
+#if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         private event DbGetCharacterDelegate onGetCharacter = null;
         private event DbCreateCharacterDelegate<SqliteConnection, SqliteTransaction> onCreateCharacter = null;
         private event DbUpdateCharacterDelegate<SqliteConnection, SqliteTransaction> onUpdateCharacter = null;

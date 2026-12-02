@@ -129,7 +129,7 @@ namespace OpenMMORPG.KitUpdater
             return packages;
         }
 
-        /// <summary>Whether this editor is at least "6000.3" (major.minor; the patch is not compared).</summary>
+        /// <summary>Whether this editor is at least "6000.0" (major.minor; the patch is not compared).</summary>
         public static bool EditorIsAtLeast(string required)
         {
             if (string.IsNullOrEmpty(required))

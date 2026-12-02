@@ -14,6 +14,19 @@ namespace MultiplayerARPG
 {
     public static partial class GenericUtils
     {
+        /// <summary>
+        /// Every loaded object of type <typeparamref name="T"/>, in no particular order.
+        /// Unity 6.4 deprecated the FindObjectsByType overloads that take a FindObjectsSortMode, and 6.3 has no others.
+        /// </summary>
+        public static T[] FindObjects<T>(FindObjectsInactive findObjectsInactive = FindObjectsInactive.Exclude) where T : Object
+        {
+#if UNITY_6000_4_OR_NEWER
+            return Object.FindObjectsByType<T>(findObjectsInactive);
+#else
+            return Object.FindObjectsByType<T>(findObjectsInactive, FindObjectsSortMode.None);
+#endif
+        }
+
         public static bool IsFocusInputField()
         {
             if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null)

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kitVersion": "dev",
-  "builtFrom": "1613ff7ffb98",
+  "builtFrom": "f5ac10f1cbbc",
   "prefix": "Assets/OpenMMORPG",
   "pipelines": [
     {
@@ -546,7 +546,7 @@
         },
         {
           "path": "Demo/Scripts/UICharacterPaperDoll.cs",
-          "hash": "5b2fe4acc4918f239eaf040d2a8fc7500e399a43"
+          "hash": "f9c6698700cc22bb5e4d68959d690acafb68bc1f"
         },
         {
           "path": "Demo/Scripts/UnderwaterCameraEffect.cs",
@@ -590,11 +590,19 @@
         },
         {
           "path": "Demo/Shaders/DemoWindFoliage.shader",
-          "hash": "cf323ddb09b922c5d4975a8793161ce483282635"
+          "hash": "d2dc3d615f730044c143bd99f8a3a27d0aa414e6"
+        },
+        {
+          "path": "Demo/Shaders/DemoWindFoliageGBuffer.hlsl",
+          "hash": "d43a184886a6d891ad71304f2ef637bc6ce4702a"
+        },
+        {
+          "path": "Demo/Shaders/DemoWindFoliageMotionVectors.hlsl",
+          "hash": "0048922e8c1407049a3fd9cd7daf362eaf415bd1"
         },
         {
           "path": "Demo/Shaders/DemoWindTerrainDetail.shader",
-          "hash": "44c90f660977fd052a76cf5e3e27f95ca8770a32"
+          "hash": "564a3012171cf94f250dce391a515e4418b529d2"
         },
         {
           "path": "Demo/Shaders/PropSignEmblem.shader",
@@ -622,7 +630,7 @@
         },
         {
           "path": "ThirdParty/GraphicSettings/Scripts/UrpPostProcessSetting.cs",
-          "hash": "b9b9d3ded32a81ea9a800cc39070559b1e7dd09b"
+          "hash": "7fb261175412dbae7c600cf22c08589ac41835bd"
         },
         {
           "path": "ThirdParty/GraphicSettings/Scripts/UrpResolutionScalingSetting.cs",
@@ -1236,7 +1244,7 @@
         },
         {
           "path": "Demo/Scripts/DayNightSky.cs",
-          "hash": "a2869559c38f40849e088bd52b0f9097ebcedeb7"
+          "hash": "14480cb32dec45291ff38d83d32bf4b615a1a909"
         },
         {
           "path": "Demo/Scripts/DayNightSkyCycle.cs",
@@ -1260,7 +1268,7 @@
         },
         {
           "path": "Demo/Scripts/UICharacterPaperDoll.cs",
-          "hash": "f4ee5693581750555d292432d3bdfb15fecce081"
+          "hash": "86f0d0c4a6a81e4fbd2123c05b6b5db9a93e3c7f"
         },
         {
           "path": "Demo/Scripts/UnderwaterCameraEffect.cs",
@@ -1364,7 +1372,7 @@
         },
         {
           "path": "ThirdParty/GraphicSettings/Scripts/HdrpGraphicRuntime.cs",
-          "hash": "99406cb14104c123d429118c37e16a98c8fb09a8"
+          "hash": "1d1d52739b3c44ad6c2a87a4bbb36b26776ffd06"
         },
         {
           "path": "ThirdParty/GraphicSettings/Scripts/UrpAntiAliasingSetting.cs",
@@ -1402,6 +1410,8 @@
         "Demo/Settings/DemoURP_Low_Renderer.asset",
         "Demo/Settings/DemoURP_Renderer.asset",
         "Demo/Settings/DemoVolumeProfile.asset",
+        "Demo/Shaders/DemoWindFoliageGBuffer.hlsl",
+        "Demo/Shaders/DemoWindFoliageMotionVectors.hlsl",
         "Demo/Shaders/DemoWindTerrainDetail.shader"
       ]
     }

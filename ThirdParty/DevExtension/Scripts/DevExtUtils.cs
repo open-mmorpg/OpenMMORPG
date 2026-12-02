@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Reflection;
-#if !NET && !NETCOREAPP
+#if UNITY_5_3_OR_NEWER || (!NET && !NETCOREAPP)
 using UnityEngine;
 #endif
 
@@ -114,7 +114,7 @@ namespace Insthync.DevExtension
             }
             catch (Exception ex)
             {
-#if NET || NETCOREAPP
+#if (NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER
                 Console.WriteLine(ex.ToString());
 #else
                 Debug.LogException(ex);
@@ -136,7 +136,7 @@ namespace Insthync.DevExtension
             }
             catch (Exception ex)
             {
-#if NET || NETCOREAPP
+#if (NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER
                 Console.WriteLine(ex.ToString());
 #else
                 Debug.LogException(ex);

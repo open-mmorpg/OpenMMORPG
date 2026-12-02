@@ -2611,13 +2611,13 @@ namespace MultiplayerARPG
         {
             if (selectionManager != null)
                 selectionManager.DeselectSelectedUI();
-            UIStartVending ui = FindFirstObjectByType<UIStartVending>();
+            UIStartVending ui = FindAnyObjectByType<UIStartVending>();
             ui.AddItem(CharacterItem.id, amount, 0);
         }
 
         public void OnClickRemoveVendingItem()
         {
-            UIStartVending ui = FindFirstObjectByType<UIStartVending>();
+            UIStartVending ui = FindAnyObjectByType<UIStartVending>();
             ui.RemoveItem(IndexOfData);
         }
 

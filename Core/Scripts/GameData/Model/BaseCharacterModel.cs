@@ -17,6 +17,8 @@ namespace MultiplayerARPG
     public abstract partial class BaseCharacterModel : GameEntityModel, IMoveableModel, IHittableModel, IJumppableModel, IPickupableModel, IDeadableModel
     {
         public static readonly object DefaultIKDisabler = new object();
+        // Ids for models that no entity identifies. They count down so they stay unique for the session.
+        private static int s_lastUnidentifiedModelId;
 
         public int Id { get; protected set; }
         public CharacterModelManager Manager { get; set; }
@@ -191,7 +193,7 @@ namespace MultiplayerARPG
             Entity = GetComponent<BaseGameEntity>();
             if (Entity == null)
                 Entity = GetComponentInParent<BaseGameEntity>();
-            Id = GetInstanceID();
+            Id = --s_lastUnidentifiedModelId;
             // Can't find manager, this component may attached to non-character entities, so assume that this character model is main model
             if (Manager == null)
             {

@@ -20,7 +20,7 @@ namespace Insthync.CameraAndInput
         {
             if (PlayerPrefs.GetInt(InitializeKey, 0) == 0)
             {
-                var inputs = FindObjectsByType<MobileInputConfig>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                var inputs = MobileInputConfig.FindAll();
                 foreach (var input in inputs)
                 {
                     input.isEditMode = true;
@@ -81,7 +81,7 @@ namespace Insthync.CameraAndInput
 
         public void LoadConfig()
         {
-            var comps = FindObjectsByType<MobileInputConfig>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var comps = MobileInputConfig.FindAll();
             foreach (var comp in comps)
             {
                 comp.LoadPosition();

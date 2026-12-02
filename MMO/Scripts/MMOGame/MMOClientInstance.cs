@@ -40,7 +40,7 @@ namespace MultiplayerARPG.MMO
                 if (loginNetworkManager == null)
                     loginNetworkManager = GetComponentInChildren<LoginNetworkManager>();
                 if (loginNetworkManager == null)
-                    loginNetworkManager = FindFirstObjectByType<LoginNetworkManager>();
+                    loginNetworkManager = FindAnyObjectByType<LoginNetworkManager>();
                 return loginNetworkManager;
             }
         }
@@ -51,7 +51,7 @@ namespace MultiplayerARPG.MMO
                 if (mapNetworkManager == null)
                     mapNetworkManager = GetComponentInChildren<MapNetworkManager>();
                 if (mapNetworkManager == null)
-                    mapNetworkManager = FindFirstObjectByType<MapNetworkManager>();
+                    mapNetworkManager = FindAnyObjectByType<MapNetworkManager>();
                 return mapNetworkManager;
             }
         }

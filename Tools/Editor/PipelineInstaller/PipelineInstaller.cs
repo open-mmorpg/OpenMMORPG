@@ -450,7 +450,11 @@ namespace OpenMMORPG.Setup
             SessionState.SetBool(ImportedKey, false);
             SessionState.SetString(LastResultKey, backup == null ? "" : "Your edited files were copied to " + backup + ".");
             Invalidate();
+#if UNITY_6000_6_OR_NEWER
+            UnityEditor.AssetPackage.Package.Import(package, false);
+#else
             AssetDatabase.ImportPackage(package, false);
+#endif
             return true;
         }
 
