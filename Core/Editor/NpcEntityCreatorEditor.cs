@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using LiteNetLibManager;
-using System.Reflection;
+using System.Linq;
 
 namespace MultiplayerARPG
 {
@@ -28,21 +28,14 @@ namespace MultiplayerARPG
             selectedModelIndex = 0;
             modelFactories.Clear();
             modelNames.Clear();
-            System.Type modelFactoryType = typeof(ICharacterModelFactory);
-            Assembly[] assemblies = System.AppDomain.CurrentDomain.GetAssemblies();
-            foreach (Assembly assembly in assemblies)
+            // TypeCache returns types in no set order; sorting keeps the popups' order fixed.
+            foreach (System.Type type in TypeCache.GetTypesDerivedFrom<ICharacterModelFactory>().OrderBy(t => t.FullName, System.StringComparer.Ordinal))
             {
-                foreach (System.Type type in assembly.GetTypes())
+                ICharacterModelFactory modelFactory = System.Activator.CreateInstance(type) as ICharacterModelFactory;
+                if (modelFactory.DimensionType == DimensionType.Dimension3D)
                 {
-                    if (type != modelFactoryType && modelFactoryType.IsAssignableFrom(type))
-                    {
-                        ICharacterModelFactory modelFactory = System.Activator.CreateInstance(type) as ICharacterModelFactory;
-                        if (modelFactory.DimensionType == DimensionType.Dimension3D)
-                        {
-                            modelFactories.Add(modelFactory);
-                            modelNames.Add(modelFactory.Name);
-                        }
-                    }
+                    modelFactories.Add(modelFactory);
+                    modelNames.Add(modelFactory.Name);
                 }
             }
 

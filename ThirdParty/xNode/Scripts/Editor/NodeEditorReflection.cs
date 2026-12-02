@@ -69,7 +69,12 @@ namespace XNodeEditor {
         /// <summary> Get all classes deriving from baseType via reflection </summary>
         public static Type[] GetDerivedTypes(this Type baseType) {
             List<System.Type> types = new List<System.Type>();
-            System.Reflection.Assembly[] assemblies = System.AppDomain.CurrentDomain.GetAssemblies();
+#if UNITY_6000_4_OR_NEWER
+            // AppDomain.GetAssemblies can return assemblies Unity has unloaded; 6.4 added this public replacement.
+            IEnumerable<Assembly> assemblies = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies();
+#else
+            IEnumerable<Assembly> assemblies = System.AppDomain.CurrentDomain.GetAssemblies();
+#endif
             foreach (Assembly assembly in assemblies) {
                 try {
                     types.AddRange(assembly.GetTypes().Where(t => !t.IsAbstract && baseType.IsAssignableFrom(t)).ToArray());

@@ -44,7 +44,12 @@ namespace LiteNetLibManager.Serialization
 
         private static void RegisterReadersViaReflection()
         {
+#if UNITY_6000_4_OR_NEWER
+            // AppDomain.GetAssemblies can return assemblies Unity has unloaded; 6.4 added this public replacement.
+            var assemblies = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
+#else
             var assemblies = AppDomain.CurrentDomain.GetAssemblies()
+#endif
                 .Where(a => !a.IsDynamic &&
                            !a.FullName.StartsWith("System") &&
                            !a.FullName.StartsWith("Unity") &&
@@ -78,7 +83,7 @@ namespace LiteNetLibManager.Serialization
 
                         if (!ValidateReaderMethod(method, out string error))
                         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                             Debug.LogWarning($"Invalid reader method {type.Name}.{method.Name}: {error}");
 #endif
                             continue;
@@ -109,7 +114,7 @@ namespace LiteNetLibManager.Serialization
 
             if (method.ReturnType != typeof(object))
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                 error = $"Method must return object, but returns {method.ReturnType.Name}";
 #endif
                 return false;
@@ -118,7 +123,7 @@ namespace LiteNetLibManager.Serialization
             ParameterInfo[] parameters = method.GetParameters();
             if (parameters.Length != 1)
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                 error = $"Method must have exactly 1 parameter, but has {parameters.Length}";
 #endif
                 return false;
@@ -126,7 +131,7 @@ namespace LiteNetLibManager.Serialization
 
             if (parameters[0].ParameterType != typeof(NetDataReader))
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if DEBUG
                 error = $"First parameter must be NetDataReader, but is {parameters[0].ParameterType.Name}";
 #endif
                 return false;
