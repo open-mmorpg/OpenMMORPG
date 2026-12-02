@@ -360,7 +360,7 @@ namespace MultiplayerARPG.MMO
             {
                 // Load buildings
                 BuildingEntity tempBuildingEntity;
-                BuildingEntity[] inSceneBuildings = FindObjectsByType<BuildingEntity>(FindObjectsSortMode.None);
+                BuildingEntity[] inSceneBuildings = GenericUtils.FindObjects<BuildingEntity>();
                 Dictionary<string, BuildingEntity> initializingBuildingDicts = new Dictionary<string, BuildingEntity>();
                 for (int i = 0; i < inSceneBuildings.Length; ++i)
                 {

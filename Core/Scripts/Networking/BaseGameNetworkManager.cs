@@ -1173,19 +1173,19 @@ namespace MultiplayerARPG
 
         private void RegisterEntities()
         {
-            MonsterSpawnArea[] monsterSpawnAreas = FindObjectsByType<MonsterSpawnArea>(FindObjectsSortMode.InstanceID);
+            MonsterSpawnArea[] monsterSpawnAreas = GenericUtils.FindObjects<MonsterSpawnArea>();
             foreach (MonsterSpawnArea monsterSpawnArea in monsterSpawnAreas)
             {
                 monsterSpawnArea.RegisterPrefabs();
             }
 
-            HarvestableSpawnArea[] harvestableSpawnAreas = FindObjectsByType<HarvestableSpawnArea>(FindObjectsSortMode.InstanceID);
+            HarvestableSpawnArea[] harvestableSpawnAreas = GenericUtils.FindObjects<HarvestableSpawnArea>();
             foreach (HarvestableSpawnArea harvestableSpawnArea in harvestableSpawnAreas)
             {
                 harvestableSpawnArea.RegisterPrefabs();
             }
 
-            ItemDropSpawnArea[] itemDropSpawnAreas = FindObjectsByType<ItemDropSpawnArea>(FindObjectsSortMode.InstanceID);
+            ItemDropSpawnArea[] itemDropSpawnAreas = GenericUtils.FindObjects<ItemDropSpawnArea>();
             foreach (ItemDropSpawnArea itemDropSpawnArea in itemDropSpawnAreas)
             {
                 itemDropSpawnArea.RegisterPrefabs();
@@ -1193,9 +1193,9 @@ namespace MultiplayerARPG
 
             // Register scene entities
 #if !EXCLUDE_PREFAB_REFS || DISABLE_ADDRESSABLES
-            GameInstance.AddMonsterCharacterEntities(FindObjectsByType<BaseMonsterCharacterEntity>(FindObjectsSortMode.InstanceID));
-            GameInstance.AddHarvestableEntities(FindObjectsByType<HarvestableEntity>(FindObjectsSortMode.InstanceID));
-            GameInstance.AddItemDropEntities(FindObjectsByType<ItemDropEntity>(FindObjectsSortMode.InstanceID));
+            GameInstance.AddMonsterCharacterEntities(GenericUtils.FindObjects<BaseMonsterCharacterEntity>());
+            GameInstance.AddHarvestableEntities(GenericUtils.FindObjects<HarvestableEntity>());
+            GameInstance.AddItemDropEntities(GenericUtils.FindObjects<ItemDropEntity>());
 #endif
 
             PoolSystem.Clear();

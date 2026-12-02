@@ -154,7 +154,11 @@ namespace OpenMMORPG.AddonManager
 			AssetDatabase.importPackageFailed += onFailed;
 			AssetDatabase.importPackageCancelled += onCancelled;
 
+#if UNITY_6000_6_OR_NEWER
+			UnityEditor.AssetPackage.Package.Import(tempPath, false);
+#else
 			AssetDatabase.ImportPackage(tempPath, false);
+#endif
 		}
 
 		/// <summary>

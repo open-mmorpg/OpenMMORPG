@@ -150,7 +150,11 @@ namespace LiteNetLibManager
         public void RegisterSpawnPoints()
         {
             SpawnPoints.Clear();
+#if UNITY_6000_4_OR_NEWER
+            SpawnPoints.AddRange(FindObjectsByType<LiteNetLibSpawnPoint>());
+#else
             SpawnPoints.AddRange(FindObjectsByType<LiteNetLibSpawnPoint>(FindObjectsSortMode.None));
+#endif
         }
 
         public async UniTask RegisterPrefabs()

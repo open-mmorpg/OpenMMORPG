@@ -38,7 +38,7 @@ namespace MultiplayerARPG
                 return;
 
             await UniTask.SwitchToMainThread();
-            CurrentEventSystem = FindFirstObjectByType<EventSystem>();
+            CurrentEventSystem = FindAnyObjectByType<EventSystem>();
             // Create a new event system
             if (CurrentEventSystem == null)
             {

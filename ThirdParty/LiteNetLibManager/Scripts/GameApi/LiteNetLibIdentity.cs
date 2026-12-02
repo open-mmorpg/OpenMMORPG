@@ -573,7 +573,11 @@ namespace LiteNetLibManager
                 return Manager.Assets.ContainsSceneObject(sceneObjectId);
             }
             // If this is not spawned while running in play mode, find objects in scene
+#if UNITY_6000_4_OR_NEWER
+            LiteNetLibIdentity[] netObjects = FindObjectsByType<LiteNetLibIdentity>(FindObjectsInactive.Include);
+#else
             LiteNetLibIdentity[] netObjects = FindObjectsByType<LiteNetLibIdentity>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+#endif
             foreach (LiteNetLibIdentity netObject in netObjects)
             {
                 if (netObject.HashSceneObjectId == sceneObjectId && netObject != this)
@@ -694,7 +698,11 @@ namespace LiteNetLibManager
             if (HighestObjectId == 0)
             {
                 uint result = HighestObjectId;
+#if UNITY_6000_4_OR_NEWER
+                LiteNetLibIdentity[] netObjects = FindObjectsByType<LiteNetLibIdentity>(FindObjectsInactive.Include);
+#else
                 LiteNetLibIdentity[] netObjects = FindObjectsByType<LiteNetLibIdentity>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+#endif
                 foreach (LiteNetLibIdentity netObject in netObjects)
                 {
                     if (netObject.ObjectId > result)

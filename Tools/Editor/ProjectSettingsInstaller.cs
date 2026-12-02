@@ -56,7 +56,11 @@ namespace OpenMMORPG.Setup
 
             // Interactive on purpose: Unity lists what will be written and the user can
             // still back out or deselect individual files.
+#if UNITY_6000_6_OR_NEWER
+            UnityEditor.AssetPackage.Package.Import(path, true);
+#else
             AssetDatabase.ImportPackage(path, true);
+#endif
         }
 
         /// <summary>

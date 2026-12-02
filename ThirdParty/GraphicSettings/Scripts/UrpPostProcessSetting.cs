@@ -80,7 +80,11 @@ namespace Insthync.GraphicSettings
         {
             CurrentSetting = setting;
             bool enabled = setting == Setting.On;
+#if UNITY_6000_4_OR_NEWER
+            Volume[] volumes = FindObjectsByType<Volume>();
+#else
             Volume[] volumes = FindObjectsByType<Volume>(FindObjectsSortMode.None);
+#endif
             foreach (Volume volume in volumes)
             {
                 volume.enabled = enabled;
