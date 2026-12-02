@@ -44,7 +44,12 @@ namespace LiteNetLibManager.Serialization
 
         private static void RegisterReadersViaReflection()
         {
+#if UNITY_6000_4_OR_NEWER
+            // AppDomain.GetAssemblies can return assemblies Unity has unloaded; 6.4 added this public replacement.
+            var assemblies = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
+#else
             var assemblies = AppDomain.CurrentDomain.GetAssemblies()
+#endif
                 .Where(a => !a.IsDynamic &&
                            !a.FullName.StartsWith("System") &&
                            !a.FullName.StartsWith("Unity") &&
