@@ -61,10 +61,14 @@ namespace LiteNetLibManager
         [SerializeField, Tooltip("If this is > 0, it will get instance from pooling system")]
         private int poolingSize = 0;
 #if UNITY_EDITOR || !UNITY_SERVER
+        // Only read when UNITY_SERVER is not defined. The editor keeps them while it targets a dedicated server too,
+        // so prefabs still save them, and there they are never read (CS0414).
+#pragma warning disable CS0414
         [SerializeField]
         private bool forceRenderingOffWhileHidding = true;
         [SerializeField]
         private bool muteAudioSourceWhileHidding = true;
+#pragma warning restore CS0414
 #endif
 
         public UnityEvent onGetInstance = new UnityEvent();
