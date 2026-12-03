@@ -55,10 +55,18 @@ namespace MultiplayerARPG.MMO
         /// </summary>
         public void DisconnectUnauthenticatedPeers()
         {
+            DisconnectUnauthenticatedPeers(ServerPeerGate.NowMilliseconds);
+        }
+
+        /// <summary>
+        /// Disconnect connections which did not prove the secret by `nowMilliseconds` (Unix milliseconds)
+        /// </summary>
+        public void DisconnectUnauthenticatedPeers(long nowMilliseconds)
+        {
             if (!IsNetworkActive)
                 return;
             _timedOutConnectionIds.Clear();
-            Gate.TakeTimedOut(ServerPeerGate.NowMilliseconds, _timedOutConnectionIds);
+            Gate.TakeTimedOut(nowMilliseconds, _timedOutConnectionIds);
             for (int i = 0; i < _timedOutConnectionIds.Count; ++i)
             {
                 Logging.Log(nameof(DatabaseNetworkManager), $"Disconnecting [{_timedOutConnectionIds[i]}]: it did not prove the server secret within {ServerPeerGate.AuthorizeTimeoutSeconds} seconds");

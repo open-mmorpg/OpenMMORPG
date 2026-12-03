@@ -118,6 +118,27 @@ namespace OpenMMORPG.Tests
         }
 
         [Test]
+        public void AConnectionWhichNeverProvesTheSecretIsReportedAndDisconnected()
+        {
+            // What the server logs about each refusal, in order. An error nobody expected fails the test
+            LogAssert.Expect(LogType.Error, new Regex("Ignoring connection 2 on the database port"));
+            _handler.StartServer(0, int.MaxValue);
+            Connect(Server);
+            Connect(Stranger);
+            Authenticate(Server, Secret);
+
+            Assert.That(AskForAUsername(Stranger), Is.Empty);
+            Assert.That(AskForAUsername(Stranger), Is.Empty, "never read, and reported once");
+
+            long timeout = ServerPeerGate.AuthorizeTimeoutSeconds * 1000L;
+            _handler.DisconnectUnauthenticatedPeers(ServerPeerGate.NowMilliseconds + timeout - 1000);
+            Assert.That(_transport.Disconnected, Is.Empty, "it still has time to prove the secret");
+
+            _handler.DisconnectUnauthenticatedPeers(ServerPeerGate.NowMilliseconds + timeout + 1000);
+            Assert.That(_transport.Disconnected, Is.EqualTo(new[] { Stranger }), "the server which proved the secret stays");
+        }
+
+        [Test]
         public void AServerWithAnotherSecretOrNoneIsRefused()
         {
             // What the server logs about each refusal, in order. An error nobody expected fails the test
