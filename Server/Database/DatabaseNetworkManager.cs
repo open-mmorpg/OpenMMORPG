@@ -399,9 +399,20 @@ namespace MultiplayerARPG.MMO
 
 #if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
         /// <summary>
-        /// Client: set while connected, tells whether the database server accepted this server
+        /// Client: what became of this server's proof of the secret, see <see cref="AuthenticateToServer"/>
         /// </summary>
-        private UniTaskCompletionSource<bool> _clientAuthentication;
+        private enum ClientAuthentication
+        {
+            Accepted,
+            Refused,
+            NotConnected,
+        }
+
+        /// <summary>
+        /// Client: set from the start of the client until its connection ends, tells whether the database server accepted this server.
+        /// Requests wait for it, see <see cref="WaitForServerAuthentication"/>
+        /// </summary>
+        private UniTaskCompletionSource<ClientAuthentication> _clientAuthentication;
         private bool _clientAuthenticationAnswered;
 
         protected override void OnServerUpdate(LogicUpdater updater)
@@ -413,76 +424,109 @@ namespace MultiplayerARPG.MMO
             RemoveIdleCacheEntriesOnInterval();
         }
 
+        public override void OnStartClient(LiteNetLibClient client)
+        {
+            base.OnStartClient(client);
+            // Requests wait from here, not from the connect event. The transport carries packets as soon as it is
+            // connected, which can be a frame before that event is read: a request sent then would reach the
+            // database server ahead of the proof, which drops it (and reports a connection without the secret)
+            NewClientAuthentication();
+        }
+
         public override void OnClientConnected()
         {
             base.OnClientConnected();
-            // Requests wait for the answer to this one, see `WaitForServerAuthentication`
-            UniTaskCompletionSource<bool> authentication = new UniTaskCompletionSource<bool>();
-            _clientAuthentication = authentication;
-            _clientAuthenticationAnswered = false;
+            // The proof is this connection's first packet, requests wait for its answer, see `WaitForServerAuthentication`
+            UniTaskCompletionSource<ClientAuthentication> authentication = _clientAuthentication;
+            if (authentication == null || authentication.Task.Status != UniTaskStatus.Pending)
+                authentication = NewClientAuthentication();
             AuthenticateToServer(authentication).Forget();
         }
 
         public override void OnClientDisconnected(DisconnectReason reason, SocketError socketError, byte[] data)
         {
             base.OnClientDisconnected(reason, socketError, data);
-            UniTaskCompletionSource<bool> authentication = _clientAuthentication;
+            UniTaskCompletionSource<ClientAuthentication> authentication = _clientAuthentication;
             _clientAuthentication = null;
             if (authentication != null)
             {
                 if (!_clientAuthenticationAnswered && reason == DisconnectReason.RemoteConnectionClose)
                     Logging.LogError(nameof(DatabaseNetworkManager), $"The database server closed the connection before it accepted this server. The database server's log has the reason. If it runs on another machine, both need the same `{ProcessArguments.CONFIG_SERVER_SECRET}`.");
-                authentication.TrySetResult(false);
+                authentication.TrySetResult(ClientAuthentication.NotConnected);
             }
+        }
+
+        public override void OnStopClient()
+        {
+            base.OnStopClient();
+            UniTaskCompletionSource<ClientAuthentication> authentication = _clientAuthentication;
+            _clientAuthentication = null;
+            if (authentication != null)
+                authentication.TrySetResult(ClientAuthentication.NotConnected);
+        }
+
+        private UniTaskCompletionSource<ClientAuthentication> NewClientAuthentication()
+        {
+            UniTaskCompletionSource<ClientAuthentication> authentication = new UniTaskCompletionSource<ClientAuthentication>();
+            _clientAuthentication = authentication;
+            _clientAuthenticationAnswered = false;
+            return authentication;
         }
 
         /// <summary>
         /// Client: prove to the database server that this server has the deployment's secret
         /// </summary>
-        private async UniTaskVoid AuthenticateToServer(UniTaskCompletionSource<bool> authentication)
+        private async UniTaskVoid AuthenticateToServer(UniTaskCompletionSource<ClientAuthentication> authentication)
         {
             AsyncResponseData<EmptyMessage> response = await Client.SendRequestAsync<DbServerAuthenticateMessage, EmptyMessage>(
                 DatabaseRequestTypes.ServerAuthenticate,
                 DbServerAuthenticateMessage.Create(ServerSecret.Value, ServerSecret.Now));
-            bool accepted;
+            ClientAuthentication result;
             if (_clientAuthentication == authentication)
                 _clientAuthenticationAnswered = true;
             switch (response.ResponseCode)
             {
                 case AckResponseCode.Success:
-                    accepted = true;
+                    result = ClientAuthentication.Accepted;
                     Logging.Log(nameof(DatabaseNetworkManager), "The database server accepted this server");
                     break;
                 case AckResponseCode.Unimplemented:
                     // A database server from before the secret existed, it serves anyone
-                    accepted = true;
+                    result = ClientAuthentication.Accepted;
                     if (ServerSecret.IsSet)
                         Logging.LogWarning(nameof(DatabaseNetworkManager), $"The database server is an older build which does not check `{ProcessArguments.CONFIG_SERVER_SECRET}`, so its port is open to anyone who can reach it. Update it.");
                     break;
                 default:
-                    accepted = false;
+                    result = ClientAuthentication.Refused;
                     Logging.LogError(nameof(DatabaseNetworkManager), $"The database server did not accept this server ({response.ResponseCode}). Give this server the same `{ProcessArguments.CONFIG_SERVER_SECRET}` as the database server, and keep both machines' clocks within {ServerSecret.MaxClockDifferenceSeconds} seconds. The database server's log has the reason.");
                     break;
             }
-            authentication.TrySetResult(accepted);
+            authentication.TrySetResult(result);
         }
 
         /// <summary>
-        /// Client: wait until the database server answered <see cref="AuthenticateToServer"/>, returns `FALSE` if it refused.
-        /// A request sent before that answer could overtake it and be dropped by the server.
+        /// Client: wait until the database server answered <see cref="AuthenticateToServer"/>, returns `FALSE` if it refused
+        /// or the connection ended first. A request sent before that answer could overtake the proof and be dropped by the server.
         /// </summary>
         private async UniTask<bool> WaitForServerAuthentication(string functionName)
         {
-            UniTaskCompletionSource<bool> authentication = _clientAuthentication;
+            UniTaskCompletionSource<ClientAuthentication> authentication = _clientAuthentication;
             if (authentication == null)
             {
-                // Not connected, the request fails by itself
+                // The client is not started, the request fails by itself
                 return true;
             }
-            if (await authentication.Task)
-                return true;
-            Logging.LogError(nameof(DatabaseNetworkManager), $"Cannot {functionName}: the database server did not accept this server.");
-            return false;
+            switch (await authentication.Task)
+            {
+                case ClientAuthentication.Accepted:
+                    return true;
+                case ClientAuthentication.Refused:
+                    Logging.LogError(nameof(DatabaseNetworkManager), $"Cannot {functionName}: the database server did not accept this server.");
+                    return false;
+                default:
+                    Logging.LogError(nameof(DatabaseNetworkManager), $"Cannot {functionName}: not connected to the database server.");
+                    return false;
+            }
         }
 #endif
 
