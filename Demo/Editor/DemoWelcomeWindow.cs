@@ -60,7 +60,7 @@ namespace MultiplayerARPG.Demo.EditorTools
         private const string DocumentationUrl = "https://open-mmorpg.github.io/documentation/";
         private const string SettingsMenu = "Tools/Open MMORPG/Install/Import Project Settings";
         private const string DemoDir = "Assets/OpenMMORPG/Demo";
-        private const string RenderPipelinePath = DemoDir + "/Settings/DemoURP.asset";
+        internal const string RenderPipelinePath = DemoDir + "/Settings/DemoURP.asset";
         private const string LowRenderPipelinePath = DemoDir + "/Settings/DemoURP_Low.asset";
         private const string ServerProfilePath = DemoDir + "/Build Profiles/Demo Map Server.asset";
         private const string ClientProfilePath = DemoDir + "/Build Profiles/Demo Client.asset";
@@ -306,6 +306,17 @@ namespace MultiplayerARPG.Demo.EditorTools
                         if (GUILayout.Button("Enable Dynamic Resolution", GUILayout.Height(24)))
                             EnableDynamicResolution();
                     }
+                    break;
+
+                case Pipeline.BuiltIn when AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>(RenderPipelinePath) != null:
+                    // URP is installed (the demo's asset loads) but nothing uses it. Unity 7's URP template sets its
+                    // pipeline only on its Quality levels, so importing the project settings could leave it here.
+                    Step(heading, wrap, "2. Use the demo's render pipeline",
+                        "This project has no render pipeline asset, so it renders with the Built-in Render Pipeline, " +
+                        "which can't draw the demo's URP materials, and the map server build needs one too. This sets " +
+                        "the demo's URP asset as the default, and gives each Quality level one.");
+                    if (GUILayout.Button("Use Demo Render Pipeline", GUILayout.Height(24)))
+                        UseDemoPipeline();
                     break;
 
                 default:
