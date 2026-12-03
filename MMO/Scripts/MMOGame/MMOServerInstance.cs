@@ -202,7 +202,9 @@ namespace MultiplayerARPG.MMO
             GameInstance.OnGameDataLoadedEvent += OnGameDataLoaded;
 #endif
 
-#if UNITY_EDITOR
+#if UNITY_EDITOR && !NET5_0_OR_GREATER
+            // Mono's ClientWebSocket goes through HttpWebRequest, which uses this callback. CoreCLR (Unity 7) marks
+            // ServicePointManager obsolete (SYSLIB0014): it no longer affects ClientWebSocket, SslStream or HttpClient.
             ServicePointManager.ServerCertificateValidationCallback = new RemoteCertificateValidationCallback((sender, certificate, chain, policyErrors) => { return true; });
 #endif
 

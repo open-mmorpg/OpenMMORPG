@@ -117,8 +117,15 @@ namespace MultiplayerARPG.MMO
 
         private byte[] Pbkdf2(string password, byte[] salt, int iterations, int size)
         {
-            using (Rfc2898DeriveBytes kdf = new Rfc2898DeriveBytes(_passwordSaltPrefix + password + _passwordSaltPostfix, salt, iterations, HashAlgorithmName.SHA512))
+            string text = _passwordSaltPrefix + password + _passwordSaltPostfix;
+#if NET6_0_OR_GREATER
+            // .NET 10 made the Rfc2898DeriveBytes constructors obsolete (SYSLIB0060). The string constructor encoded the
+            // password with Encoding.UTF8, so encoding it the same way here keeps every hash the same.
+            return Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(text), salt, iterations, HashAlgorithmName.SHA512, size);
+#else
+            using (Rfc2898DeriveBytes kdf = new Rfc2898DeriveBytes(text, salt, iterations, HashAlgorithmName.SHA512))
                 return kdf.GetBytes(size);
+#endif
         }
 
         private static string ToB64(byte[] data) => System.Convert.ToBase64String(data).TrimEnd('=');
