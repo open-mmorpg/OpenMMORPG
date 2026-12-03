@@ -66,7 +66,7 @@ namespace OpenMMORPG.Demo.Tests
         }
 
         [Test]
-        public void HomeSingleplayerSceneOpensStraightIntoCharacterList()
+        public void HomeSingleplayerSceneHasSingleplayerCharacterScreens()
         {
             Scene alreadyLoaded = SceneManager.GetSceneByPath(HomeSingleplayerPath);
             bool wasLoaded = alreadyLoaded.isLoaded;
@@ -87,7 +87,7 @@ namespace OpenMMORPG.Demo.Tests
                 Assert.That(charList, Is.Not.InstanceOf<UIMmoCharacterList>(), "01Home-Singleplayer must use singleplayer UICharacterList.");
                 Assert.That(charCreate, Is.Not.Null, "01Home-Singleplayer must have a UICharacterCreate.");
                 Assert.That(charCreate, Is.Not.InstanceOf<UIMmoCharacterCreate>(), "01Home-Singleplayer must use singleplayer UICharacterCreate.");
-                Assert.That(sceneHome.firstUI, Is.EqualTo(charList), "UISceneHome.firstUI must be UICharacterList.");
+                // The scene opens on the title screen; DemoTitleScreenTests covers it and its Play button.
                 Assert.That(sceneHome.uiCharacterList, Is.EqualTo(charList), "UISceneHome.uiCharacterList must be UICharacterList.");
                 Assert.That(charList.characterModelContainer, Is.Not.Null, "UICharacterList.characterModelContainer must be wired.");
                 Assert.That(charCreate.characterModelContainer, Is.Not.Null, "UICharacterCreate.characterModelContainer must be wired.");
