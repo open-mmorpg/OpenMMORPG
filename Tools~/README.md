@@ -142,17 +142,32 @@ clean-project compile check as well: a dependency missing from `dependencies.jso
 here first. The kit is mirrored into the project rather than linked, so the run can never
 write into your checkout, and it works while your own editor is open.
 
+The manifest is made for the editor that runs the tests, from the package data it ships
+(`Data/Resources/PackageManager` in its install folder). The project gets the built-in modules
+that editor gives a new project, and modules it does not ship are taken out: Unity 6.0 has no
+`adaptiveperformance` or `vectorgraphics` module, and Unity 6.5 and later have no `vr`. The
+versions in `dependencies.json` are minimums. Where the editor needs a newer version it gets
+the editor's minimum (on Unity 7, Addressables 5.0.0, Collections 7.0.0 and URP 17.7.0, among
+others), and a version already in the manifest is never lowered, so a project Unity has
+upgraded stays upgraded on later runs. Each run lists the packages it uses above
+`dependencies.json`.
+
 The project is kept between runs, in `%LOCALAPPDATA%\OpenMMORPG\TestProject` on Windows and
 `~/.cache/OpenMMORPG/TestProject` elsewhere (`--project` picks another folder). The first run
 imports the whole kit and takes a while; later runs import only what changed. Unity is
-`--unity`, else `UNITY_EXE`, else the newest Unity Hub install. The exit status is 0 when
-every test passed, 1 when one failed and 2 when the run did not finish (compile errors are
-printed from the log). Where tests go and the helpers they use are in
+`--unity`, else `UNITY_EXE`, else the newest Unity Hub install. A newer editor can reuse a
+project an older one made, but not the other way round, since versions are never lowered:
+give each editor version you go back to its own `--project`. The exit status is 0 when
+every test passed, 1 when one failed and 2 when the run did not finish (package and compile
+errors are printed from the log). Where tests go and the helpers they use are in
 [`Tests/README.md`](../Tests/README.md).
 
 The [Tests](../.github/workflows/tests.yml) workflow runs the same suite on GitHub for every pull
 request and every push to `master`. It builds the project with
-`run_tests.py --prepare-only`, which also adds the built-in modules of Unity's new-project
-template, and runs Unity through GameCI's `unity-test-runner`. It needs a Unity licence in the
-repository secrets: `UNITY_LICENSE` (the contents of `Unity_lic.ulf`), `UNITY_EMAIL` and
-`UNITY_PASSWORD`. Without them the job is skipped with a notice rather than failing.
+`run_tests.py --prepare-only` and runs Unity through GameCI's `unity-test-runner`. Without
+`--unity` or `UNITY_EXE` (the runner has no editor; GameCI brings its own), `--prepare-only`
+adds only the built-in modules every supported editor gives a new project and keeps the kit's
+versions, and Unity raises what it needs when it first opens the project. The workflow needs
+a Unity licence in the repository secrets: `UNITY_LICENSE` (the contents of `Unity_lic.ulf`),
+`UNITY_EMAIL` and `UNITY_PASSWORD`. Without them the job is skipped with a notice rather than
+failing.
