@@ -176,9 +176,9 @@ namespace MultiplayerARPG.Demo.EditorTools
             EditorGUILayout.EndHorizontal();
             Step(heading, wrap, "4. Play",
                 "Open the 00Init scene and press Play. It starts the login, central, database and map " +
-                "spawn servers in the editor and shows the server list; register an account, make a " +
-                "character and start. Or open 00Init-Singleplayer to play locally in singleplayer mode " +
-                "without building the map server.\n\n" +
+                "spawn servers in the editor and opens on the title screen; press Play for the server " +
+                "list, then register an account, make a character and start. Or open 00Init-Singleplayer " +
+                "to play locally in singleplayer mode without building the map server.\n\n" +
                 "The demo moves between its scenes by name, so they have to be in the scene list Play uses. " +
                 "A new project's list holds only its template's sample scene. Both buttons below offer to add " +
                 "the demo's scenes to the end of it first.");
