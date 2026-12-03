@@ -47,9 +47,18 @@ python "Tools~/build_unitypackage.py" kit . Assets/OpenMMORPG OpenMMORPG.unitypa
    are listed as comments), save, and it pushes the annotated tag. An empty message cancels.
    `NOTES=<file>` (`--notes`) takes the message from a file instead, and `DRY_RUN=1`
    (`--dry-run`) stops after the checks.
-2. The workflow builds the archive, checks it, and publishes a GitHub release with
-   `OpenMMORPG-v1.1.0.unitypackage` and `kit-manifest.json` attached.
-3. Upload that archive to the Asset Store through Unity's Asset Store Tools.
+2. The workflow builds the archive, checks it, and publishes a GitHub **pre-release** with
+   `OpenMMORPG-v1.1.0.unitypackage` and `kit-manifest.json` attached. A pre-release is not
+   what the repository's latest-release link points at, and installed kits do not announce
+   it (the updater window lists it, marked pre-release), so users are not offered it yet.
+3. Check it: import the archive into a fresh project, or compare an installed kit against
+   it from Tools > Open MMORPG > Update > Check for Updates.
+4. When it is good, make it the official release with
+   `gh release edit v1.1.0 --prerelease=false --latest`, or on GitHub edit the release,
+   untick "Set as a pre-release", tick "Set as the latest release" and update it. When it
+   is not, delete it and its tag (`gh release delete v1.1.0 --cleanup-tag`, then
+   `git tag -d v1.1.0`), fix master and release again.
+5. Upload that archive to the Asset Store through Unity's Asset Store Tools.
 
 To rehearse without publishing, run the workflow by hand from the Actions tab. It
 builds and verifies the same archive and leaves it on the run as an artifact.

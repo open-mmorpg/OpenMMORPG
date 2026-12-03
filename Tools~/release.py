@@ -1,8 +1,10 @@
 """Cut a release: work out the next version, check the kit, tag master and push the tag.
 
-Pushing a v* tag is the whole release: the Asset Store package workflow builds the archive,
-checks it and publishes the GitHub release. This script makes sure the tag lands on the right
-commit and that the workflow will not fail on something a local run would have caught.
+Pushing a v* tag starts the release: the Asset Store package workflow builds the archive, checks
+it and publishes it as a GitHub pre-release. Once it has been checked, promoting that pre-release
+makes it the official one (Tools~/README.md, "Cutting a release"). This script makes sure the tag
+lands on the right commit and that the workflow will not fail on something a local run would
+have caught.
 
   1. refuses unless HEAD is master, the working tree is clean and master matches origin/master,
      so the tag names a commit everyone has and nothing uncommitted slipped into the checks
@@ -131,7 +133,7 @@ def main():
     if args.dry_run:
         print(f"\ndry run: checks passed, {tag} not created")
         return
-    if not args.yes and not confirm(f"\nTag {tag} and push it to {REMOTE}? This publishes the release."):
+    if not args.yes and not confirm(f"\nTag {tag} and push it to {REMOTE}? This publishes it as a pre-release."):
         fail("cancelled; nothing was tagged")
 
     if args.notes:
@@ -154,7 +156,8 @@ def main():
         fail(f"the push failed; {tag} exists only here. Retry with: git push {REMOTE} {tag}\n"
              f"or remove it with: git tag -d {tag}")
     url = re.sub(r"\.git$", "", git("remote", "get-url", REMOTE)).replace("git@github.com:", "https://github.com/")
-    print(f"\npushed {tag}. The Asset Store package workflow is building the release:\n  {url}/actions\n  {url}/releases/tag/{tag}")
+    print(f"\npushed {tag}. The Asset Store package workflow is building it as a pre-release:\n  {url}/actions\n  {url}/releases/tag/{tag}\n"
+          f"Once you have checked it, make it the official release:\n  gh release edit {tag} --prerelease=false --latest")
 
 
 if __name__ == "__main__":

@@ -1,9 +1,11 @@
 name: Asset Store package
 
 # Builds the .unitypackage that gets uploaded to the Unity Asset Store, from the
-# tagged state of the kit. Pushing a v* tag publishes a release with the archive
-# attached; running it by hand builds the same archive and leaves it on the run
-# so it can be checked without publishing anything.
+# tagged state of the kit. Pushing a v* tag publishes a pre-release with the
+# archive attached; it becomes the official release only when someone has checked
+# it and promoted it (Tools~/README.md, "Cutting a release"). Running it by hand
+# builds the same archive and leaves it on the run so it can be checked without
+# publishing anything.
 #
 # No Unity install or licence is needed: Tools~/build_unitypackage.py writes the
 # archive format directly.
@@ -83,7 +85,9 @@ jobs:
             kit-manifest.json
           retention-days: 14
 
-      - name: Publish the release
+      # A pre-release is left out of /releases/latest and of the kit updater's "new version" notice, so users are
+      # not offered it until it is promoted. A re-run only replaces the assets, and leaves a promoted release promoted.
+      - name: Publish the pre-release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
@@ -95,5 +99,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$PACKAGE_NAME" kit-manifest.json --clobber
           else
-            gh release create "$TAG" --title "$TAG" --notes "$notes" "$PACKAGE_NAME" kit-manifest.json
+            gh release create "$TAG" --prerelease --title "$TAG" --notes "$notes" "$PACKAGE_NAME" kit-manifest.json
           fi
