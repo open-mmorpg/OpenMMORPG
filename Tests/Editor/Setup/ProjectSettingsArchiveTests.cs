@@ -35,6 +35,19 @@ namespace OpenMMORPG.Tests
             Assert.That(ProjectSettingsCheck.RequiredLayers.Select(layer => layer.ToString()), Is.EqualTo(named));
         }
 
+        // The archive suits URP and HDRP projects alike, so its Quality levels name no pipeline asset. The installer
+        // keeps the project's own pipeline for that reason (ProjectSettingsInstaller.RestorePipeline).
+        [Test]
+        public void TheArchivesQualityLevelsNameNoPipeline()
+        {
+            string archive = ProjectSettingsInstaller.FindArchive();
+            Assert.That(archive, Is.Not.Null, "The settings archive was not found in the project.");
+            string[] pipelines = ReadFromUnityPackage(archive, "ProjectSettings/QualitySettings.asset")
+                .Split('\n').Select(line => line.Trim()).Where(line => line.StartsWith("customRenderPipeline:")).ToArray();
+            Assert.That(pipelines, Is.Not.Empty);
+            Assert.That(pipelines, Is.All.EqualTo("customRenderPipeline: {fileID: 0}"));
+        }
+
         private static string ArchivedTagManager()
         {
             string archive = ProjectSettingsInstaller.FindArchive();

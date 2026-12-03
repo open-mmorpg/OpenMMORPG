@@ -177,5 +177,12 @@ namespace OpenMMORPG.Tests
             string missing = ProjectSettingsCheck.Describe(new[] { "PlayerTag" }, new ProjectSettingsCheck.Layer[0]);
             Assert.That(ProjectSettingsInstaller.ImportReport(missing), Does.Contain(missing).And.Contain("TagManager.asset"));
         }
+
+        [Test]
+        public void TheRestoredPipelineIsNamed()
+        {
+            Assert.That(ProjectSettingsInstaller.PipelineRestoredReport("PC_RPAsset"),
+                        Does.Contain("PC_RPAsset").And.Contain("Project Settings > Graphics"));
+        }
     }
 }

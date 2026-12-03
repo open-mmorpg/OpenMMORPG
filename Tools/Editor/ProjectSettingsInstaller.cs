@@ -2,6 +2,7 @@ using System;
 using UnityEditor;
 using UnityEditorInternal;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace OpenMMORPG.Setup
 {
@@ -18,6 +19,12 @@ namespace OpenMMORPG.Setup
     /// kit's tags and layers are all there (see <see cref="ProjectSettingsCheck"/>). Unity 7 also
     /// warns that it can't verify the archive because it has no signature. That warning doesn't
     /// mean the import failed.
+    ///
+    /// The archive's Quality levels have no render pipeline asset, so that they suit URP and HDRP
+    /// alike. A project that sets its pipeline only on its Quality levels, as Unity 7's URP template
+    /// does, would lose it and drop to the Built-in Render Pipeline. So the import remembers the
+    /// pipeline the project renders with and, if the new levels leave it with none, makes that
+    /// pipeline the project's default.
     /// </summary>
     [InitializeOnLoad]
     public static class ProjectSettingsInstaller
@@ -25,6 +32,7 @@ namespace OpenMMORPG.Setup
         internal const string ARCHIVE_NAME = "OpenMMORPG_Settings";
         private const string RELEASES_URL = "https://github.com/open-mmorpg/OpenMMORPG/releases";
         private const string ReportPendingKey = "OpenMMORPG.ProjectSettingsInstaller.ReportPending";
+        private const string PipelineKey = "OpenMMORPG.ProjectSettingsInstaller.Pipeline";
 
         /// <summary>Files the archive replaces, shown before anything is overwritten.</summary>
         private static readonly string[] ReplacedFiles =
@@ -39,6 +47,7 @@ namespace OpenMMORPG.Setup
 
         static ProjectSettingsInstaller()
         {
+            AssetDatabase.importPackageStarted += OnImportStarted;
             AssetDatabase.importPackageCompleted += OnImportCompleted;
             AssetDatabase.importPackageFailed += OnImportFailed;
             AssetDatabase.importPackageCancelled += OnImportCancelled;
@@ -85,6 +94,8 @@ namespace OpenMMORPG.Setup
             if (!proceed)
                 return;
 
+            SessionState.EraseString(PipelineKey);
+            RememberPipeline();
             // Interactive on purpose: Unity lists what will be written and the user can
             // still back out or deselect individual files.
 #if UNITY_6000_6_OR_NEWER
@@ -137,6 +148,53 @@ namespace OpenMMORPG.Setup
                    "Import Project Settings again with it ticked.";
         }
 
+        /// <summary>The console line when <see cref="RestorePipeline"/> has made <paramref name="pipeline"/> the project's default.</summary>
+        internal static string PipelineRestoredReport(string pipeline)
+        {
+            return "[Open MMORPG] The imported Quality levels have no render pipeline asset, which left this project on the " +
+                   "Built-in Render Pipeline. Its default render pipeline (Project Settings > Graphics) is now " + pipeline +
+                   ", the one it was rendering with.";
+        }
+
+        /// <summary>
+        /// Notes the pipeline the project renders with, before the archive replaces its Quality levels. Nothing is
+        /// noted for a project on the Built-in Render Pipeline.
+        /// </summary>
+        private static void RememberPipeline()
+        {
+            RenderPipelineAsset current = GraphicsSettings.currentRenderPipeline;
+            if (current == null)
+                return;
+            string guid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(current));
+            if (!string.IsNullOrEmpty(guid))
+                SessionState.SetString(PipelineKey, guid);
+        }
+
+        /// <summary>
+        /// Makes the pipeline <see cref="RememberPipeline"/> noted the project's default, if the imported Quality
+        /// levels have left the project with none. Returns the console line saying so, or null if nothing changed.
+        /// </summary>
+        private static string RestorePipeline()
+        {
+            string guid = SessionState.GetString(PipelineKey, "");
+            SessionState.EraseString(PipelineKey);
+            if (guid.Length == 0 || GraphicsSettings.currentRenderPipeline != null)
+                return null;
+            var pipeline = AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(guid));
+            if (pipeline == null)
+                return null;
+            GraphicsSettings.defaultRenderPipeline = pipeline;
+            AssetDatabase.SaveAssets();
+            return PipelineRestoredReport(pipeline.name);
+        }
+
+        private static void OnImportStarted(string packageName)
+        {
+            // Also covers importing the archive through Assets > Import Package, which doesn't go through Import.
+            if (IsSettingsArchive(packageName))
+                RememberPipeline();
+        }
+
         private static void OnImportCompleted(string packageName)
         {
             if (!IsSettingsArchive(packageName))
@@ -148,23 +206,33 @@ namespace OpenMMORPG.Setup
 
         private static void OnImportFailed(string packageName, string errorMessage)
         {
-            if (IsSettingsArchive(packageName))
-                Debug.LogError("[Open MMORPG] Import Project Settings failed: " + errorMessage);
+            if (!IsSettingsArchive(packageName))
+                return;
+            SessionState.EraseString(PipelineKey);
+            Debug.LogError("[Open MMORPG] Import Project Settings failed: " + errorMessage);
         }
 
         private static void OnImportCancelled(string packageName)
         {
-            if (IsSettingsArchive(packageName))
-                Debug.Log("[Open MMORPG] Import Project Settings was cancelled. No settings were changed.");
+            if (!IsSettingsArchive(packageName))
+                return;
+            SessionState.EraseString(PipelineKey);
+            Debug.Log("[Open MMORPG] Import Project Settings was cancelled. No settings were changed.");
         }
 
-        /// <summary>Once the editor has taken in the new settings, says whether anything is still missing.</summary>
+        /// <summary>
+        /// Once the editor has taken in the new settings, puts back the project's render pipeline if they dropped
+        /// it, and says whether anything is still missing.
+        /// </summary>
         private static void ReportWhenSettled()
         {
             if (EditorApplication.isCompiling || EditorApplication.isUpdating)
                 return;
             EditorApplication.update -= ReportWhenSettled;
             SessionState.EraseBool(ReportPendingKey);
+            string restored = RestorePipeline();
+            if (restored != null)
+                Debug.Log(restored);
             string missing = ProjectSettingsCheck.Describe();
             if (missing.Length == 0)
                 Debug.Log(ImportReport(missing));
