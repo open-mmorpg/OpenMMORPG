@@ -17,21 +17,15 @@ namespace MultiplayerARPG.Demo.EditorTools
     /// template's sample scene.
     ///
     /// The Welcome window's Open buttons, `Tools > Open MMORPG > Demo > Add Demo Scenes to Scene List`,
-    /// and pressing Play in a demo scene each offer to add the missing scenes, and change nothing unless
-    /// the user agrees. The scenes go at the end of whichever list is in effect, and the rest of that list
-    /// stays as it is.
+    /// and pressing Play in a demo scene (<see cref="DemoPlayCheck"/>) each offer to add the missing scenes,
+    /// and change nothing unless the user agrees. The scenes go at the end of whichever list is in effect,
+    /// and the rest of that list stays as it is.
     /// </summary>
-    [InitializeOnLoad]
     public static class DemoSceneList
     {
         private const string ClientProfilePath = "Assets/OpenMMORPG/Demo/Build Profiles/Demo Client.asset";
         private const string WhyText =
             "The demo moves between its scenes by name, and Unity only loads a scene by name when it is in the scene list.";
-
-        static DemoSceneList()
-        {
-            EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
-        }
 
         /// <summary>The scenes the Demo Client profile builds, which are the ones the demo loads.</summary>
         public static string[] DemoScenes()
@@ -146,26 +140,24 @@ namespace MultiplayerARPG.Demo.EditorTools
 
         /// <summary>
         /// Pressing Play in a demo scene with the demo's scenes missing would stop at the first scene change, with
-        /// Unity's "couldn't be loaded" error. Offer to add them before that.
+        /// Unity's "couldn't be loaded" error. Offers to add them before that. Returns whether Play goes on.
         /// </summary>
-        private static void OnPlayModeStateChanged(PlayModeStateChange state)
+        internal static bool AskBeforePlay()
         {
-            if (state != PlayModeStateChange.ExitingEditMode || Application.isBatchMode || !IsDemoSceneOpen())
-                return;
             string[] missing = MissingScenes();
             if (missing.Length == 0)
-                return;
+                return true;
             int choice = EditorUtility.DisplayDialogComplex("Add the Demo Scenes",
                 WhyText + " These are not in " + ListInEffect() + ":\n\n" + Names(missing) + "\n\n" +
                 "Without them Play stops at the first scene change. Add them to the end of the list? The rest of it stays as it is.",
                 "Add Scenes and Play", "Cancel", "Play Without Them");
             if (choice == 0)
                 AddMissingScenes(false);
-            else if (choice == 1)
-                EditorApplication.isPlaying = false;
+            return choice != 1;
         }
 
-        private static bool IsDemoSceneOpen()
+        /// <summary>Whether any open scene is one of the demo's.</summary>
+        internal static bool IsDemoSceneOpen()
         {
             string[] demoScenes = DemoScenes();
             for (int i = 0; i < SceneManager.sceneCount; ++i)

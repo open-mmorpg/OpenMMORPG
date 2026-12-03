@@ -1,4 +1,6 @@
+using System;
 using UnityEditor;
+using UnityEditorInternal;
 using UnityEngine;
 
 namespace OpenMMORPG.Setup
@@ -9,11 +11,20 @@ namespace OpenMMORPG.Setup
     ///
     /// These settings ship inside the kit so that a project importing it, for example
     /// from the Asset Store, is not left running on Unity's defaults.
+    ///
+    /// The import finishes after the call that starts it has returned: Unity shows its import
+    /// window and reports the outcome through AssetDatabase's importPackage events. Once the
+    /// archive has been imported, through this menu item or by hand, the console says whether the
+    /// kit's tags and layers are all there (see <see cref="ProjectSettingsCheck"/>). Unity 7 also
+    /// warns that it can't verify the archive because it has no signature. That warning doesn't
+    /// mean the import failed.
     /// </summary>
+    [InitializeOnLoad]
     public static class ProjectSettingsInstaller
     {
-        private const string ARCHIVE_NAME = "OpenMMORPG_Settings";
+        internal const string ARCHIVE_NAME = "OpenMMORPG_Settings";
         private const string RELEASES_URL = "https://github.com/open-mmorpg/OpenMMORPG/releases";
+        private const string ReportPendingKey = "OpenMMORPG.ProjectSettingsInstaller.ReportPending";
 
         /// <summary>Files the archive replaces, shown before anything is overwritten.</summary>
         private static readonly string[] ReplacedFiles =
@@ -26,8 +37,28 @@ namespace OpenMMORPG.Setup
             "ProjectSettings/TimeManager.asset",
         };
 
+        static ProjectSettingsInstaller()
+        {
+            AssetDatabase.importPackageCompleted += OnImportCompleted;
+            AssetDatabase.importPackageFailed += OnImportFailed;
+            AssetDatabase.importPackageCancelled += OnImportCancelled;
+            // The new settings can recompile scripts. The report waits for that, across the domain reload.
+            if (SessionState.GetBool(ReportPendingKey, false))
+                EditorApplication.update += ReportWhenSettled;
+        }
+
         [MenuItem("Tools/Open MMORPG/Install/Import Project Settings", false, -1000)]
         private static void ImportProjectSettings()
+        {
+            Import(true);
+        }
+
+        /// <summary>
+        /// Starts importing the settings archive through Unity's import window, and returns before it
+        /// finishes. With <paramref name="confirm"/>, first lists the files it replaces and asks. Without,
+        /// the caller has already said what the import does.
+        /// </summary>
+        public static void Import(bool confirm)
         {
             string path = FindArchive();
             if (string.IsNullOrEmpty(path))
@@ -42,7 +73,7 @@ namespace OpenMMORPG.Setup
             }
 
             string fileList = string.Join("\n", ReplacedFiles);
-            bool proceed = EditorUtility.DisplayDialog(
+            bool proceed = !confirm || EditorUtility.DisplayDialog(
                 "Import Open MMORPG Project Settings",
                 "This replaces the following files:\n\n" + fileList + "\n\n" +
                 "Input, physics, tags and layers, quality and time settings will then match what the kit " +
@@ -67,7 +98,7 @@ namespace OpenMMORPG.Setup
         /// Locates the archive by name rather than a fixed path, so it still works when
         /// the kit folder has been renamed or moved.
         /// </summary>
-        private static string FindArchive()
+        internal static string FindArchive()
         {
             foreach (string guid in AssetDatabase.FindAssets(ARCHIVE_NAME))
             {
@@ -77,6 +108,70 @@ namespace OpenMMORPG.Setup
             }
 
             return null;
+        }
+
+        /// <summary>Whether an importPackage event is about the settings archive. Unity passes the archive's name, or its path.</summary>
+        internal static bool IsSettingsArchive(string packageName)
+        {
+            if (string.IsNullOrEmpty(packageName))
+                return false;
+            // By hand rather than through Path, which can throw on characters it doesn't accept in a path.
+            string name = packageName.Replace('\\', '/');
+            name = name.Substring(name.LastIndexOf('/') + 1);
+            const string extension = ".unitypackage";
+            if (name.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+                name = name.Substring(0, name.Length - extension.Length);
+            return name == ARCHIVE_NAME;
+        }
+
+        /// <summary>
+        /// The console line once the archive has been imported, given what <see cref="ProjectSettingsCheck.Describe()"/>
+        /// says is still missing.
+        /// </summary>
+        internal static string ImportReport(string missing)
+        {
+            if (string.IsNullOrEmpty(missing))
+                return "[Open MMORPG] Imported the project settings. The kit's tags and layers are all in place.";
+            return "[Open MMORPG] Imported the project settings, but some of the kit's tags and layers are still missing. " +
+                   missing + " Was TagManager.asset left unticked in the import window? Run Tools > Open MMORPG > Install > " +
+                   "Import Project Settings again with it ticked.";
+        }
+
+        private static void OnImportCompleted(string packageName)
+        {
+            if (!IsSettingsArchive(packageName))
+                return;
+            SessionState.SetBool(ReportPendingKey, true);
+            EditorApplication.update -= ReportWhenSettled;
+            EditorApplication.update += ReportWhenSettled;
+        }
+
+        private static void OnImportFailed(string packageName, string errorMessage)
+        {
+            if (IsSettingsArchive(packageName))
+                Debug.LogError("[Open MMORPG] Import Project Settings failed: " + errorMessage);
+        }
+
+        private static void OnImportCancelled(string packageName)
+        {
+            if (IsSettingsArchive(packageName))
+                Debug.Log("[Open MMORPG] Import Project Settings was cancelled. No settings were changed.");
+        }
+
+        /// <summary>Once the editor has taken in the new settings, says whether anything is still missing.</summary>
+        private static void ReportWhenSettled()
+        {
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+                return;
+            EditorApplication.update -= ReportWhenSettled;
+            SessionState.EraseBool(ReportPendingKey);
+            string missing = ProjectSettingsCheck.Describe();
+            if (missing.Length == 0)
+                Debug.Log(ImportReport(missing));
+            else
+                Debug.LogWarning(ImportReport(missing));
+            // The Welcome window shows the same check beside its first step.
+            InternalEditorUtility.RepaintAllViews();
         }
     }
 }

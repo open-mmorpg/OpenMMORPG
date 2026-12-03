@@ -148,6 +148,11 @@ namespace MultiplayerARPG.Demo.EditorTools
             Step(heading, wrap, "1. Import the project settings",
                 "Input, physics, tags and layers, quality and time settings the kit expects. Best done " +
                 "on a new project, since it replaces those files.");
+            string missingSettings = OpenMMORPG.Setup.ProjectSettingsCheck.Explain();
+            EditorGUILayout.HelpBox(missingSettings.Length == 0
+                                        ? "The kit's tags and layers are in this project."
+                                        : "Not imported yet: " + missingSettings,
+                                    missingSettings.Length == 0 ? MessageType.Info : MessageType.Warning);
             if (GUILayout.Button("Import Project Settings", GUILayout.Height(24)))
                 EditorApplication.ExecuteMenuItem(SettingsMenu);
 
