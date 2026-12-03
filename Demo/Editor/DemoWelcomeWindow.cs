@@ -178,14 +178,22 @@ namespace MultiplayerARPG.Demo.EditorTools
                 "Open the 00Init scene and press Play. It starts the login, central, database and map " +
                 "spawn servers in the editor and shows the server list; register an account, make a " +
                 "character and start. Or open 00Init-Singleplayer to play locally in singleplayer mode " +
-                "without building the map server.");
+                "without building the map server.\n\n" +
+                "The demo moves between its scenes by name, so they have to be in the scene list Play uses. " +
+                "A new project's list holds only its template's sample scene. Both buttons below offer to add " +
+                "the demo's scenes to the end of it first.");
+            string[] missingScenes = DemoSceneList.MissingScenes();
+            string sceneList = DemoSceneList.ListInEffect();
+            EditorGUILayout.HelpBox(missingScenes.Length == 0
+                                        ? "The demo's scenes are in " + sceneList + "."
+                                        : missingScenes.Length + " of the demo's scenes are not in " + sceneList +
+                                          " yet, so Play would stop at the first scene change.",
+                                    missingScenes.Length == 0 ? MessageType.Info : MessageType.Warning);
             EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button("Open 00Init", GUILayout.Height(24)) &&
-                EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
-                EditorSceneManager.OpenScene(FirstScenePath);
-            if (GUILayout.Button("Open 00Init-Singleplayer", GUILayout.Height(24)) &&
-                EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
-                EditorSceneManager.OpenScene(SingleplayerFirstScenePath);
+            if (GUILayout.Button("Open 00Init", GUILayout.Height(24)))
+                OpenDemoScene(FirstScenePath);
+            if (GUILayout.Button("Open 00Init-Singleplayer", GUILayout.Height(24)))
+                OpenDemoScene(SingleplayerFirstScenePath);
             EditorGUILayout.EndHorizontal();
 
             GUILayout.Space(14);
@@ -199,6 +207,16 @@ namespace MultiplayerARPG.Demo.EditorTools
             GUILayout.Label("This window opens once. Open MMORPG > Demo > Welcome brings it back.", EditorStyles.miniLabel);
             GUILayout.Space(8);
             EditorGUILayout.EndScrollView();
+        }
+
+        /// <summary>Offers to add the demo's scenes to the scene list, then opens the scene whatever the answer.</summary>
+        private static void OpenDemoScene(string path)
+        {
+            DemoSceneList.AddMissingScenes(true);
+            if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                EditorSceneManager.OpenScene(path);
+            // The dialogs and the scene change happen in the middle of this window's layout; skip the rest of it.
+            GUIUtility.ExitGUI();
         }
 
         private static void Step(GUIStyle heading, GUIStyle wrap, string title, string body)

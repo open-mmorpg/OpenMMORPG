@@ -20,7 +20,8 @@ namespace OpenMMORPG.Demo.Tests
         private static string ClientProfilePath => DemoTestPaths.Root + "/Build Profiles/Demo Client.asset";
 
         // The kit ships the scene list in the Demo Client build profile, not in the project's build settings,
-        // which belong to the user's project (and are empty in a clean one).
+        // which belong to the user's project (a new one lists only its template's sample scene). DemoSceneList
+        // copies the profile's scenes into the list Play uses.
         [Test]
         public void SingleplayerScenesAreEnabledInTheDemoClientProfile()
         {
