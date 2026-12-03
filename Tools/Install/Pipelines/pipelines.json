@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kitVersion": "dev",
-  "builtFrom": "b97c7430c41b",
+  "builtFrom": "1cb32bf4e9bf",
   "prefix": "Assets/OpenMMORPG",
   "pipelines": [
     {
@@ -514,7 +514,7 @@
         },
         {
           "path": "Demo/Scenes/01Home-Singleplayer.unity",
-          "hash": "a37d25fa02fe9359fccdca7d16c7431d47bd7724"
+          "hash": "fda45faf4483302c958d07198e6d48eb2d5fec1a"
         },
         {
           "path": "Demo/Scenes/01Home.unity",
@@ -1232,7 +1232,7 @@
         },
         {
           "path": "Demo/Scenes/01Home-Singleplayer.unity",
-          "hash": "fe44b91cdd340cf67c9a2d11b0a81b9fcafef59f"
+          "hash": "a5e803bf1ce1968325e5b09229784b6ed0c61e7f"
         },
         {
           "path": "Demo/Scenes/01Home.unity",
