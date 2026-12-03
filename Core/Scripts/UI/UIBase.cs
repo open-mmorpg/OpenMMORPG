@@ -24,6 +24,21 @@ namespace MultiplayerARPG
         public System.Func<UIBase, bool> overrideIsVisible;
 
         private bool _isAwaken;
+        /// <summary>
+        /// Set when <see cref="Show"/> is called before this UI's <c>Awake</c> has run, and
+        /// <c>Awake</c> has not run as part of that call. <c>Awake</c> then treats the UI as
+        /// one that starts shown instead of applying <see cref="hideOnAwake"/>.
+        ///
+        /// Unity doesn't define the order in which objects that load together get their
+        /// <c>Awake</c>, so a parent can show a child that hasn't woken yet. If the child is
+        /// already switched on, <see cref="Show"/> finds it visible and returns, and its
+        /// <c>Awake</c> used to hide it straight after. Nothing showed it again. Unity 6 ran
+        /// <c>Awake</c> on the home screen's character list before the screen's own
+        /// <c>Awake</c>, which shows it; Unity 7 runs them the other way round, and the home
+        /// screen came up empty. A child under a parent that is still switched off has the same
+        /// problem: its <c>Awake</c> waits until the parent is switched on.
+        /// </summary>
+        private bool _shownBeforeAwake;
 
         public GameObject CacheRoot
         {
@@ -42,14 +57,17 @@ namespace MultiplayerARPG
                 return;
             _isAwaken = true;
 
+            bool hide = hideOnAwake && !_shownBeforeAwake;
+            _shownBeforeAwake = false;
+
             // Force call events
             bool isVisible = IsVisible();
-            if (hideOnAwake && !isVisible)
+            if (hide && !isVisible)
                 CallHideEvents();
-            else if (!hideOnAwake && isVisible)
+            else if (!hide && isVisible)
                 CallShowEvents();
 
-            if (hideOnAwake)
+            if (hide)
                 Hide();
             else
                 Show();
@@ -87,7 +105,14 @@ namespace MultiplayerARPG
         public virtual void Show()
         {
             if (IsVisible())
+            {
+                // Switched on but not awake yet: Awake is still to come and must not hide it.
+                if (!_isAwaken)
+                    _shownBeforeAwake = true;
                 return;
+            }
+            // Switching it on runs Awake now if its parents are on, and Awake hides it again
+            // when hideOnAwake is set. That's why the root is switched on a second time below.
             if (!_isAwaken)
                 CacheRoot.SetActive(true);
             CacheComponents();
@@ -97,6 +122,9 @@ namespace MultiplayerARPG
                 CacheRoot.SetActive(true);
             if (moveToLastSiblingOnShow)
                 CacheRoot.transform.SetAsLastSibling();
+            // Still not awake: a parent is switched off, and Awake runs when it comes on.
+            if (!_isAwaken)
+                _shownBeforeAwake = true;
             CallShowEvents();
         }
 
@@ -115,6 +143,9 @@ namespace MultiplayerARPG
 
         public virtual void Hide()
         {
+            // A Hide before Awake cancels a Show before it.
+            if (!_isAwaken)
+                _shownBeforeAwake = false;
             if (!IsVisible())
                 return;
             if (!_isAwaken)
