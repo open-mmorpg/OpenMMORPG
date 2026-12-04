@@ -15,12 +15,14 @@ using System.Linq;
 using System.Net.Sockets;
 using Unity.Collections;
 using Unity.Jobs;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 namespace MultiplayerARPG
 {
+    [AutoStaticsCleanup]
     public abstract partial class BaseGameNetworkManager : LiteNetLibGameManager
     {
         public const string CHAT_SYSTEM_ANNOUNCER_SENDER = "SYSTEM_ANNOUNCER";
@@ -29,6 +31,7 @@ namespace MultiplayerARPG
         public const string INSTANTIATES_OBJECTS_DELAY_STATE_KEY = "INSTANTIATES_OBJECTS_DELAY";
         public const float INSTANTIATES_OBJECTS_DELAY = 1f;
 
+        [NoAutoStaticsCleanup]
         protected static readonly NetDataWriter s_Writer = new NetDataWriter(true, 1024);
 
         public static BaseGameNetworkManager Singleton { get; protected set; }

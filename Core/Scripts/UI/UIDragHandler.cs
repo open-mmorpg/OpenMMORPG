@@ -1,4 +1,5 @@
 ﻿using Cysharp.Threading.Tasks;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
@@ -6,6 +7,7 @@ using UnityEngine.UI;
 
 namespace MultiplayerARPG
 {
+    [AutoStaticsCleanup]
     public abstract partial class UIDragHandler : MonoBehaviour, IBeginDragHandler, IDragHandler
     {
         public static GameObject DraggingObject = null;

@@ -1,10 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace MultiplayerARPG
 {
-    public class ComponentCollector
+    [AutoStaticsCleanup]
+    public partial class ComponentCollector
     {
         private static readonly Dictionary<Type, List<object>> cache = new Dictionary<Type, List<object>>();
         public static void Add<T>(T comp) where T : Component

@@ -1,9 +1,11 @@
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace MultiplayerARPG
 {
+    [AutoStaticsCleanup]
     public partial class UIDragManager : MonoBehaviour
     {
         private static UIDragManager s_singleton;

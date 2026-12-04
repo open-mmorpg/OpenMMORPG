@@ -6,11 +6,13 @@
  * Delete related functionality.
  */
 
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEditor;
 
 namespace OpenMMORPG.AddonManager
 {
+    [NoAutoStaticsCleanup]
     public partial class AddonManagerWindow
     {
 		/// <summary>

@@ -1,5 +1,6 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -8,6 +9,7 @@ using System.Linq;
 
 namespace MultiplayerARPG
 {
+    [NoAutoStaticsCleanup]
     public class VehicleEntityCreatorEditor : EditorWindow
     {
         private string fileName;

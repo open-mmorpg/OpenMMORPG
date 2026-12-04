@@ -1,5 +1,6 @@
 ﻿// CE security: #31
 
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using LiteNetLib;
 using LiteNetLib.Utils;
@@ -12,6 +13,7 @@ using System.Net.Sockets;
 namespace MultiplayerARPG.MMO
 {
     [DefaultExecutionOrder(DefaultExecutionOrders.MMO_CLIENT_INSTANCE)]
+    [AutoStaticsCleanup]
     public partial class MMOClientInstance : MonoBehaviour
     {
         public static MMOClientInstance Singleton { get; protected set; }

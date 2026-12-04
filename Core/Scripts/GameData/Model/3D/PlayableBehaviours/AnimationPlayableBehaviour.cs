@@ -2,6 +2,7 @@
 
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.Playables;
@@ -11,6 +12,7 @@ namespace MultiplayerARPG.GameData.Model.Playables
     /// <summary>
     /// NOTE: Set its name to default playable behaviour, in the future I might make it able to customize character model's playable behaviour
     /// </summary>
+    [AutoStaticsCleanup]
     public partial class AnimationPlayableBehaviour : PlayableBehaviour
     {
         public static class StateHash

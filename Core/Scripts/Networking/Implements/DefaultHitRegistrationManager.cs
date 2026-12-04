@@ -1,9 +1,11 @@
 using LiteNetLibManager;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace MultiplayerARPG
 {
+    [AutoStaticsCleanup]
     public partial class DefaultHitRegistrationManager : MonoBehaviour, IHitRegistrationManager
     {
         public const int MAX_VALIDATE_QUEUE_SIZE = 16;

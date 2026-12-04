@@ -1,10 +1,12 @@
 ﻿using LiteNetLib;
 using System.Net.Sockets;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace MultiplayerARPG
 {
+    [AutoStaticsCleanup]
     public partial class UISceneGlobal : MonoBehaviour
     {
         public static UISceneGlobal Singleton { get; private set; }

@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Unity.Scripting.LifecycleManagement;
 
 namespace MultiplayerARPG.MMO
 {
@@ -37,7 +38,8 @@ namespace MultiplayerARPG.MMO
     /// It proves who is connecting, it does not encrypt what is sent afterwards,
     /// so traffic between server machines still belongs on a private network.
     /// </summary>
-    public static class ServerSecret
+    [AutoStaticsCleanup]
+    public static partial class ServerSecret
     {
         /// <summary>
         /// A hash is refused when its time is further than this from the receiver's clock,

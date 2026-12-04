@@ -1,7 +1,9 @@
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 
 namespace MultiplayerARPG
 {
+    [NoAutoStaticsCleanup]
     public static class DefaultLocale
     {
         public static readonly Dictionary<string, string> Texts = new Dictionary<string, string>();

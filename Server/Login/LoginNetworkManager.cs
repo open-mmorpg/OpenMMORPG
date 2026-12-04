@@ -6,6 +6,7 @@ using LiteNetLibManager;
 using Cysharp.Threading.Tasks;
 using System.Net.Sockets;
 using System.Collections.Concurrent;
+using Unity.Scripting.LifecycleManagement;
 
 #if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
 using UnityEngine;
@@ -17,6 +18,7 @@ namespace MultiplayerARPG.MMO
 #if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
     [DefaultExecutionOrder(DefaultExecutionOrders.LOGIN_NETWORK_MANAGER)]
 #endif
+    [NoAutoStaticsCleanup]
     public partial class LoginNetworkManager : LiteNetLibManager.LiteNetLibManager, IAppServer
     {
 

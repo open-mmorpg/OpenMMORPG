@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace MultiplayerARPG
@@ -37,6 +38,7 @@ namespace MultiplayerARPG
     /// Generic fixed-size record. The main thread only copies already-existing references and primitives into it,
     /// all formatting happens on the writer thread. <see cref="Spec"/> names each slot per event.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public struct ServerLogEvent
     {
         public long Ticks;

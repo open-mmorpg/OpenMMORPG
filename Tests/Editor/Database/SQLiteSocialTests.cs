@@ -4,6 +4,7 @@ using System.Linq;
 using Mono.Data.Sqlite;
 using MultiplayerARPG;
 using NUnit.Framework;
+using Unity.Scripting.LifecycleManagement;
 
 namespace OpenMMORPG.Tests
 {
@@ -15,6 +16,7 @@ namespace OpenMMORPG.Tests
     /// start.
     /// </summary>
     [Category(TestCategories.Harnessed)]
+    [NoAutoStaticsCleanup]
     public class SQLiteSocialTests : KitTestFixture
     {
         private static readonly GuildRoleData[] DefaultRoles =

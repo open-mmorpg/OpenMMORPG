@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditorInternal;
 using UnityEngine;
@@ -23,6 +24,7 @@ namespace OpenMMORPG.Setup
     /// (<see cref="AskBeforePlay"/>), and the console says what is still missing once the settings archive has been
     /// imported (<see cref="ProjectSettingsInstaller"/>).
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class ProjectSettingsCheck
     {
         /// <summary>A layer the kit names, by its number.</summary>

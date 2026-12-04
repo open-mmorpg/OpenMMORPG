@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using MultiplayerARPG;
 using NUnit.Framework;
+using Unity.Scripting.LifecycleManagement;
 
 namespace OpenMMORPG.Tests
 {
@@ -11,6 +12,7 @@ namespace OpenMMORPG.Tests
     /// that is full, or not the player's own, must refuse without touching either side.
     /// </summary>
     [Category(TestCategories.Harnessed)]
+    [NoAutoStaticsCleanup]
     public class InventoryMoveTests : KitTestFixture
     {
         private static readonly StorageId PlayerStorage = new StorageId(StorageType.Player, "user");

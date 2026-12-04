@@ -1,10 +1,12 @@
 using Insthync.CameraAndInput;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace MultiplayerARPG
 {
-    public class UIStackManager : MonoBehaviour
+    [AutoStaticsCleanup]
+    public partial class UIStackManager : MonoBehaviour
     {
         public string closeButtonName = "CloseUI";
         private static Stack<UIStackEntry> s_entries = new Stack<UIStackEntry>();
