@@ -4,10 +4,12 @@ using LiteNetLib.Utils;
 using LiteNetLibManager;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace MultiplayerARPG
 {
+    [AutoStaticsCleanup]
     public partial class DefaultServerCharacterHandlers : MonoBehaviour, IServerCharacterHandlers
     {
         public static readonly ConcurrentDictionary<string, float> OnlineCharacterIds = new ConcurrentDictionary<string, float>();

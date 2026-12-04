@@ -1,6 +1,7 @@
 using System.Net;
 using MultiplayerARPG.MMO;
 using NUnit.Framework;
+using Unity.Scripting.LifecycleManagement;
 
 namespace OpenMMORPG.Tests
 {
@@ -11,6 +12,7 @@ namespace OpenMMORPG.Tests
     /// players out, so both edges of every limit are checked.
     /// </summary>
     [Category(TestCategories.Logic)]
+    [NoAutoStaticsCleanup]
     public class LoginFloodGuardTests : KitTestFixture
     {
         private static readonly IPAddress Home = IPAddress.Parse("203.0.113.5");

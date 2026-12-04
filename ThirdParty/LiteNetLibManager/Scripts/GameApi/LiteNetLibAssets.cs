@@ -3,6 +3,7 @@ using Cysharp.Threading.Tasks;
 using Insthync.AddressableAssetTools;
 using LiteNetLib.Utils;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.SceneManagement;
@@ -10,6 +11,7 @@ using UnityEngine.Serialization;
 
 namespace LiteNetLibManager
 {
+    [NoAutoStaticsCleanup]
     public class LiteNetLibAssets : MonoBehaviour
     {
         public const string TAG_NULL = "A?";

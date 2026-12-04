@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -7,6 +8,7 @@ using System.Linq;
 
 namespace MultiplayerARPG
 {
+    [NoAutoStaticsCleanup]
     public class CharacterEntityCreatorEditor : EditorWindow
     {
         public enum CharacterEntityType

@@ -1,8 +1,10 @@
 ﻿using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 
 namespace MultiplayerARPG
 {
-    public static class UIChatHistory
+    [AutoStaticsCleanup]
+    public static partial class UIChatHistory
     {
         public const int MAX_CHAT_HISTORY = 50;
         public static readonly List<ChatMessage> ChatMessages = new List<ChatMessage>();
@@ -10,7 +12,8 @@ namespace MultiplayerARPG
         /// <summary>
         /// Starts recording the client's chat messages. A network manager calls this each time a client starts: stopping
         /// a client or server cleans every handler off the client's chat event (<see cref="ClientGenericActions.Clean"/>),
-        /// so a handler added once would stop recording after the first disconnect. Calling it again adds no second handler.
+        /// and so does starting Play without a domain reload, so a handler added once would stop recording. Calling it
+        /// again adds no second handler.
         /// </summary>
         public static void Subscribe()
         {

@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Security;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -13,7 +14,8 @@ namespace MultiplayerARPG.MMO
 {
     [RequireComponent(typeof(LogGUI))]
     [DefaultExecutionOrder(DefaultExecutionOrders.MMO_SERVER_INSTANCE)]
-    public class MMOServerInstance : MonoBehaviour
+    [AutoStaticsCleanup]
+    public partial class MMOServerInstance : MonoBehaviour
     {
         public static MMOServerInstance Singleton { get; protected set; }
 

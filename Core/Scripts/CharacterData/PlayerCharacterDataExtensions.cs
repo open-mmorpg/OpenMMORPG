@@ -4,6 +4,7 @@ using LiteNetLib.Utils;
 using LiteNetLibManager;
 using System.Collections.Generic;
 using System.IO;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 #if !NET5_0_OR_GREATER
 using Insthync.SerializationSurrogates;
@@ -17,6 +18,7 @@ using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace MultiplayerARPG
 {
+    [NoAutoStaticsCleanup]
     public static partial class PlayerCharacterDataExtensions
     {
         public static T ValidateCharacterData<T>(this T character) where T : IPlayerCharacterData

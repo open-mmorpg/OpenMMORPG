@@ -2,6 +2,7 @@
 using Cysharp.Threading.Tasks;
 using System.Collections.Generic;
 using System.IO;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.AddressableAssets.ResourceLocators;
@@ -12,7 +13,8 @@ using UnityEngine.SceneManagement;
 
 namespace Insthync.AddressableAssetTools
 {
-    public static class AddressableAssetsManager
+    [AutoStaticsCleanup]
+    public static partial class AddressableAssetsManager
     {
         private sealed class PendingLoad
         {
