@@ -179,6 +179,12 @@ namespace MultiplayerARPG
         private Vector3 _endInterpPosition;
         private float _interpElapsedTime;
 
+        // Remote-client snapshot interpolation: render a little behind the newest server state so late packets don't stall the copy
+        private const float REMOTE_INTERP_DELAY_TICKS = 2f;
+        private readonly List<(float time, Vector3 position)> _remoteSnapshots = new List<(float, Vector3)>();
+        private long _remoteSnapshotBaseTimestamp;
+        private float _remoteRenderTime;
+
         // Server validate codes
         private float _accumulateDeltaTime = 0f;
         private float _accumulateDiffHorMoveDist = 0f;
@@ -238,6 +244,7 @@ namespace MultiplayerARPG
             // entity back to where the old client left it and rejected the new client's first syncs as an invalid timestamp.
             _acceptedPositionTimestamp = 0;
             _isServerWaitingTeleportConfirm = false;
+            ClearRemoteSnapshots();
         }
 
         public bool CanSimulateMovement()
@@ -484,12 +491,59 @@ namespace MultiplayerARPG
                 return;
             }
 
+            if (!IsServer && !IsOwnerClient)
+            {
+                UpdateRemoteSnapshotInterpolation(deltaTime);
+                return;
+            }
+
             if (_acceptedPositionTimestamp > 0)
             {
                 _interpElapsedTime += deltaTime;
                 Vector3 newPosition = Vector3.Lerp(_startInterpPosition, _endInterpPosition, _interpElapsedTime / Entity.Manager.LogicUpdater.DeltaTimeF);
                 EntityMovement.SetPosition(newPosition);
             }
+        }
+
+        private void AddRemoteSnapshot(long peerTimestamp, Vector3 position)
+        {
+            if (_remoteSnapshots.Count == 0)
+                _remoteSnapshotBaseTimestamp = peerTimestamp;
+            float time = (peerTimestamp - _remoteSnapshotBaseTimestamp) * TIMESTAMP_TO_UNITY_TIME_MULTIPLIER;
+            float delay = REMOTE_INTERP_DELAY_TICKS * Entity.Manager.LogicUpdater.DeltaTimeF;
+            if (_remoteSnapshots.Count == 0)
+                _remoteRenderTime = time - delay;
+            _remoteSnapshots.Add((time, position));
+        }
+
+        private void ClearRemoteSnapshots()
+        {
+            _remoteSnapshots.Clear();
+        }
+
+        private void UpdateRemoteSnapshotInterpolation(float deltaTime)
+        {
+            int count = _remoteSnapshots.Count;
+            if (count == 0)
+                return;
+            float latest = _remoteSnapshots[count - 1].time;
+            float delay = REMOTE_INTERP_DELAY_TICKS * Entity.Manager.LogicUpdater.DeltaTimeF;
+            float error = latest - delay - _remoteRenderTime;
+            // Clock runs at real speed; ease toward the target delay, hard resync only after a long stall
+            _remoteRenderTime += deltaTime + (Mathf.Abs(error) > 0.5f ? error : error * Mathf.Min(1f, deltaTime * 2f));
+            // Never extrapolate: hold the newest state if the buffer runs dry
+            _remoteRenderTime = Mathf.Min(_remoteRenderTime, latest);
+            while (_remoteSnapshots.Count > 2 && _remoteSnapshots[1].time <= _remoteRenderTime)
+                _remoteSnapshots.RemoveAt(0);
+            var a = _remoteSnapshots[0];
+            if (_remoteSnapshots.Count == 1)
+            {
+                EntityMovement.SetPosition(a.position);
+                return;
+            }
+            var b = _remoteSnapshots[1];
+            float t = b.time > a.time ? Mathf.Clamp01((_remoteRenderTime - a.time) / (b.time - a.time)) : 1f;
+            EntityMovement.SetPosition(Vector3.Lerp(a.position, b.position, t));
         }
 
         public void UpdateMovement(float deltaTime)
@@ -1460,6 +1514,9 @@ namespace MultiplayerARPG
                     ExtraMovementState = _tempExtraMovementState = extraMovementState;
                     _startInterpPosition = position;
                     _endInterpPosition = position;
+                    ClearRemoteSnapshots();
+                    if (!IsOwnerClient)
+                        AddRemoteSnapshot(peerTimestamp, position);
                 }
                 else if (!IsOwnerClient)
                 {
@@ -1473,6 +1530,7 @@ namespace MultiplayerARPG
                     ExtraMovementState = _tempExtraMovementState = extraMovementState;
                     _startInterpPosition = EntityTransform.position;
                     _endInterpPosition = position;
+                    AddRemoteSnapshot(peerTimestamp, position);
                 }
                 _acceptedPositionTimestamp = peerTimestamp;
                 _interpElapsedTime = 0f;
@@ -1696,6 +1754,7 @@ namespace MultiplayerARPG
             _startInterpPosition = position;
             _endInterpPosition = position;
             _interpElapsedTime = 0f;
+            ClearRemoteSnapshots();
         }
 
         public bool CanPredictMovement()
