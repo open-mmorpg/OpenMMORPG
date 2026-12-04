@@ -2,11 +2,13 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LiteNetLibManager
 {
     [Serializable]
+    [NoAutoStaticsCleanup]
     public abstract class LiteNetLibSyncList : LiteNetLibSyncElement
     {
         public override byte ElementType => SyncElementTypes.SyncList;

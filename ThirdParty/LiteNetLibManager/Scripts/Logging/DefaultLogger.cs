@@ -3,9 +3,11 @@ using System;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Text;
+using Unity.Scripting.LifecycleManagement;
 
 namespace LiteNetLibManager
 {
+    [NoAutoStaticsCleanup]
     public class DefaultLogger : ILogger
     {
         private readonly string _categoryName;

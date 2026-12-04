@@ -1,6 +1,7 @@
 ﻿using Cysharp.Text;
 using LiteNetLib.Utils;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.Rendering;
@@ -15,7 +16,8 @@ using UnityEditor.SceneManagement;
 namespace LiteNetLibManager
 {
     [DisallowMultipleComponent]
-    public sealed class LiteNetLibIdentity : MonoBehaviour
+    [AutoStaticsCleanup]
+    public sealed partial class LiteNetLibIdentity : MonoBehaviour
     {
         public const string TAG_NULL = "I?";
 

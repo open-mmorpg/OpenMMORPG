@@ -1,12 +1,14 @@
 ﻿#if UNITY_2019_1_OR_NEWER
 using System.Collections.Generic;
 using System.Linq;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor.IMGUI.Controls;
 using UnityEngine;
 using static UnityEditor.GenericMenu;
 
 namespace XNodeEditor
 {
+    [NoAutoStaticsCleanup]
     public class AdvancedGenericMenu : AdvancedDropdown
     {
         public static float? DefaultMinWidth = 200f;
