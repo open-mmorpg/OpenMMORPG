@@ -5,7 +5,7 @@ namespace MultiplayerARPG
 {
     public struct MovementJob : IJob
     {
-        public NativeHashMap<uint, byte> previousModes;
+        [ReadOnly] public NativeHashMap<uint, byte> previousModes;
         [ReadOnly] public GridData gridData;
         [ReadOnly] public NativeArray<uint> objectIds;
         [ReadOnly] public NativeHashMap<uint, MovementData> entityData;

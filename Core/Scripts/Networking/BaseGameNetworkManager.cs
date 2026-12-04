@@ -112,6 +112,54 @@ namespace MultiplayerARPG
         public ConcurrentDictionary<uint, IEntityMovementDataHandler> EntityMovementDataHandlers => _entityMovementDataHandlers;
         // The handlers this tick's send pass wrote; their one-shot flags are consumed after its last player
         protected readonly EntityMovementServerStateFlagsPass _serverStateFlagsPass = new EntityMovementServerStateFlagsPass();
+        private readonly List<uint> _movementSubscribingObjectIds = new List<uint>();
+        // CreateMovementData doesn't depend on the receiver, so build it once per entity per tick, not once per player that sees it
+        private struct CachedMovement
+        {
+            public MovementData data;
+            public List<EntityMovementForceApplier> forceAppliers;
+        }
+        private readonly Dictionary<uint, CachedMovement> _movementCache = new Dictionary<uint, CachedMovement>();
+        // One player's share of a movement send tick: its job is scheduled in pass 1 and its packets are written in pass 2
+        private struct MovementPlayerPass
+        {
+            public long connectionId;
+            public BasePlayerCharacterEntity receiver;
+            public Vector3 receiverPosition;
+            public NativeArray<uint> ids;
+            public NativeList<MovementResult> results;
+            public NativeHashMap<uint, byte> modes;
+            public JobHandle handle;
+            public int nonQuantizedStart;
+            public int nonQuantizedCount;
+            public int quantizedStart;
+            public int quantizedCount;
+        }
+        private readonly List<MovementPlayerPass> _movementPasses = new List<MovementPlayerPass>();
+        private readonly List<uint> _movementNonQuantizedIds = new List<uint>();
+        [Header("Distance Based Movement Send Rate")]
+        [Tooltip("Far entities (compression mode 3) send unreliable movement once every N movement ticks. 1 = every tick")]
+        public int farMovementSendEveryNTicks = 6;
+        [Tooltip("Mid-range entities (compression mode 4) send unreliable movement once every N movement ticks. 1 = every tick")]
+        public int midMovementSendEveryNTicks = 3;
+        [Tooltip("Idle entities (same state as the last send, no force appliers) skip unreliable movement sends. 0 = off. Otherwise each idle entity is still resent once every N movement ticks, staggered by object id, so a lost packet heals")]
+        public int idleMovementKeepAliveTicks = 20;
+        [Tooltip("After an entity's state last changed, send the unchanged state this many more times before going quiet, in case the change packet was lost")]
+        public int idleMovementRepeatSends = 2;
+        private uint _movementSendTick;
+        // Last unreliable state sent per receiver connection and entity, to detect idle entities
+        private struct SentMovementState
+        {
+            public uint movementState;
+            public byte extraMovementState;
+            public EncodedPosition position;
+            public byte compressedYAngle;
+            public int repeats;
+        }
+        private readonly Dictionary<long, Dictionary<uint, SentMovementState>> _sentMovementStates = new Dictionary<long, Dictionary<uint, SentMovementState>>();
+        private readonly List<long> _sentMovementStaleConnections = new List<long>();
+        private readonly List<uint> _sentMovementStaleObjects = new List<uint>();
+        private readonly List<uint> _movementQuantizedObjectIds = new List<uint>();
 
         protected override void Awake()
         {
@@ -135,12 +183,19 @@ namespace MultiplayerARPG
         {
             base.OnServerUpdate(updater);
 
+            s_mkMoveSendAll.Begin();
             if (DefaultGridManagerComponent.Instance.IsDisabled)
                 SendServerEntityMovementState(ServerTimestamp);
             else
                 SendServerEntityMovementStateJob(ServerTimestamp);
-
+            s_mkMoveSendAll.End();
         }
+
+        private static readonly Unity.Profiling.ProfilerMarker s_mkMoveSendAll = new Unity.Profiling.ProfilerMarker("Move.SendAll");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkMoveGather = new Unity.Profiling.ProfilerMarker("Move.Gather (CreateMovementData)");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkMoveSchedule = new Unity.Profiling.ProfilerMarker("Move.JobSchedule (alloc+Schedule)");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkMoveJob = new Unity.Profiling.ProfilerMarker("Move.JobWait (Complete)");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkMoveResults = new Unity.Profiling.ProfilerMarker("Move.ResultsAndWrite");
 
         protected override void OnClientUpdate(LogicUpdater updater)
         {
@@ -838,6 +893,32 @@ namespace MultiplayerARPG
             }
             _serverStateFlagsPass.ConsumeAll();
         }
+        private static bool IsSameMovementState(in SentMovementState sent, in MovementResult result)
+        {
+            return sent.movementState == result.movementState &&
+                sent.extraMovementState == result.extraMovementState &&
+                sent.compressedYAngle == result.compressedYAngle &&
+                sent.position.mode == result.position.mode &&
+                sent.position.cellX == result.position.cellX &&
+                sent.position.cellY == result.position.cellY &&
+                sent.position.cellZ == result.position.cellZ &&
+                sent.position.packed == result.position.packed;
+        }
+
+        private void PruneSentMovementStates()
+        {
+            if (_sentMovementStates.Count <= Players.Count)
+                return;
+            _sentMovementStaleConnections.Clear();
+            foreach (long id in _sentMovementStates.Keys)
+            {
+                if (!Players.ContainsKey(id))
+                    _sentMovementStaleConnections.Add(id);
+            }
+            foreach (long id in _sentMovementStaleConnections)
+                _sentMovementStates.Remove(id);
+        }
+
         internal void SendServerEntityMovementStateJob(long writeTimestamp)
         {
             NetDataWriter reliableWriter = EntityMovementDataBuffers.ReliablePacketWriter;
@@ -851,9 +932,9 @@ namespace MultiplayerARPG
             int unreliableStateCount = 0;
             int posAfterWriteUnreliableStateCount = 0;
 
-            List<uint> subscribingObjectIds = new List<uint>();
-            List<uint> quantizedObjectIds = new List<uint>();
-            Dictionary<uint, List<EntityMovementForceApplier>> forceAppliersByObjectId = new Dictionary<uint, List<EntityMovementForceApplier>>();
+            // Reused across ticks (cleared per player below) so this per-tick path doesn't allocate
+            List<uint> subscribingObjectIds = _movementSubscribingObjectIds;
+            List<uint> quantizedObjectIds = _movementQuantizedObjectIds;
 
             void SendUnreliablePacket()
             {
@@ -899,49 +980,47 @@ namespace MultiplayerARPG
 
             // One-shot flags reach every player, then are consumed once
             _serverStateFlagsPass.Begin();
-            foreach (LiteNetLibPlayer player in Players.Values)
+            _movementSendTick++;
+            _movementCache.Clear();
+            PruneSentMovementStates();
+            List<MovementPlayerPass> passes = _movementPasses;
+            List<uint> nonQuantizedIds = _movementNonQuantizedIds;
+            passes.Clear();
+            nonQuantizedIds.Clear();
+            NativeHashMap<uint, MovementData> sharedMovementData = default;
+            quantizedObjectIds.Clear();
+            try
             {
-                // The host's own client shares the server's entities, as in SendServerEntityMovementState
-                if (player.ConnectionId == ClientConnectionId)
-                    continue;
-
-                // The receiver's character picks each entity's compression mode
-                if (!DefaultServerUserHandlers.PlayerCharacters.TryGetValue(player.ConnectionId, out IPlayerCharacterData playerCharacter) ||
-                    !(playerCharacter is BasePlayerCharacterEntity receiverEntity))
-                    continue;
-
-                connectionId = player.ConnectionId;
-
-                // Prepare packets per player: WritePacket resets the shared writers, so each
-                // player gets a fresh header and counters instead of accumulating prior players' states.
-                TransportHandler.WritePacket(reliableWriter, GameNetworkingConsts.EntityState);
-                reliableWriter.PutPackedLong(writeTimestamp);
-                posBeforeWriteReliableStateCount = reliableWriter.Length;
-                reliableStateCount = 0;
-                reliableWriter.Put(reliableStateCount);
-
-                TransportHandler.WritePacket(unreliableWriter, GameNetworkingConsts.EntityState);
-                unreliableWriter.PutPackedLong(writeTimestamp);
-                posBeforeWriteUnreliableStateCount = unreliableWriter.Length;
-                unreliableStateCount = 0;
-                unreliableWriter.Put(unreliableStateCount);
-                posAfterWriteUnreliableStateCount = unreliableWriter.Length;
-
-                subscribingObjectIds.Clear();
-                quantizedObjectIds.Clear();
-                forceAppliersByObjectId.Clear();
-                var subscribingEnumerator = player.GetSubscribingObjectIds();
-                while (subscribingEnumerator.MoveNext())
+                // Pass 1a: gather every player's entities, building each entity's movement data once in _movementCache
+                foreach (LiteNetLibPlayer player in Players.Values)
                 {
-                    subscribingObjectIds.Add(subscribingEnumerator.Current);
-                }
+                    // The host's own client shares the server's entities, as in SendServerEntityMovementState
+                    if (player.ConnectionId == ClientConnectionId)
+                        continue;
 
-                NativeHashMap<uint, MovementData> movementDatas = new NativeHashMap<uint, MovementData>(Mathf.Max(1, subscribingObjectIds.Count), Allocator.TempJob);
-                NativeArray<uint> jobObjectIds = default;
-                NativeList<MovementResult> movementResults = default;
-                NativeHashMap<uint, byte> modesResults = default;
-                try
-                {
+                    // The receiver's character picks each entity's compression mode
+                    if (!DefaultServerUserHandlers.PlayerCharacters.TryGetValue(player.ConnectionId, out IPlayerCharacterData playerCharacter) ||
+                        !(playerCharacter is BasePlayerCharacterEntity receiverEntity))
+                        continue;
+
+                    subscribingObjectIds.Clear();
+                    var subscribingEnumerator = player.GetSubscribingObjectIds();
+                    while (subscribingEnumerator.MoveNext())
+                    {
+                        subscribingObjectIds.Add(subscribingEnumerator.Current);
+                    }
+
+                    MovementPlayerPass pass = new MovementPlayerPass
+                    {
+                        connectionId = player.ConnectionId,
+                        receiver = receiverEntity,
+                        receiverPosition = playerCharacter.CurrentPosition,
+                        nonQuantizedStart = nonQuantizedIds.Count,
+                        quantizedStart = quantizedObjectIds.Count,
+                    };
+
+                    s_mkMoveGather.Begin();
+                    // Subscribing ids come from a HashSet, so each id appears once
                     foreach (uint objectId in subscribingObjectIds)
                     {
                         if (!_entityMovementDataHandlers.TryGetValue(objectId, out IEntityMovementDataHandler dataHandler))
@@ -949,17 +1028,97 @@ namespace MultiplayerARPG
 
                         if (dataHandler is IQuantizedEntityMovementDataHandler quantizedHandler)
                         {
-                            if (!quantizedHandler.CanWriteQuantizedServerState || movementDatas.ContainsKey(objectId))
+                            if (!quantizedHandler.CanWriteQuantizedServerState)
                                 continue;
-                            movementDatas[objectId] = dataHandler.CreateMovementData(out List<EntityMovementForceApplier> forceAppliers);
-                            forceAppliersByObjectId[objectId] = forceAppliers;
+                            if (!_movementCache.TryGetValue(objectId, out CachedMovement cached))
+                            {
+                                cached.data = dataHandler.CreateMovementData(out cached.forceAppliers);
+                                _movementCache[objectId] = cached;
+                            }
                             quantizedObjectIds.Add(objectId);
+                            pass.quantizedCount++;
                             _serverStateFlagsPass.Record(dataHandler);
                             continue;
                         }
 
                         // A handler whose client can't read quantized states (2D and the simple movements)
-                        // keeps sending its own format
+                        // keeps sending its own format. It writes into the shared packet writers, so it waits for pass 2.
+                        nonQuantizedIds.Add(objectId);
+                        pass.nonQuantizedCount++;
+                    }
+                    s_mkMoveGather.End();
+                    passes.Add(pass);
+                }
+
+                // Pass 1b: one read-only map of every gathered entity's movement data, shared by all the jobs, then
+                // schedule each player's MovementJob without waiting so the jobs run on worker threads
+                s_mkMoveSchedule.Begin();
+                sharedMovementData = new NativeHashMap<uint, MovementData>(Mathf.Max(1, _movementCache.Count), Allocator.TempJob);
+                foreach (KeyValuePair<uint, CachedMovement> cachedKvp in _movementCache)
+                    sharedMovementData[cachedKvp.Key] = cachedKvp.Value.data;
+                for (int p = 0; p < passes.Count; ++p)
+                {
+                    // Entries are stored in the list right after each allocation, so the finally below can dispose them if anything throws
+                    MovementPlayerPass pass = passes[p];
+                    pass.ids = new NativeArray<uint>(pass.quantizedCount, Allocator.TempJob);
+                    passes[p] = pass;
+                    for (int i = 0; i < pass.quantizedCount; ++i)
+                    {
+                        pass.ids[i] = quantizedObjectIds[pass.quantizedStart + i];
+                    }
+                    pass.results = new NativeList<MovementResult>(Mathf.Max(1, pass.quantizedCount), Allocator.TempJob);
+                    passes[p] = pass;
+                    pass.modes = new NativeHashMap<uint, byte>(Mathf.Max(1, pass.quantizedCount), Allocator.TempJob);
+                    passes[p] = pass;
+
+                    MovementJob job = new MovementJob
+                    {
+                        previousModes = pass.receiver.EntityCompressionModes,
+                        gridData = DefaultGridManagerComponent.Instance.GridData,
+                        objectIds = pass.ids,
+                        entityData = sharedMovementData,
+                        receivingPlayerPosition = pass.receiverPosition,
+                        movementResults = pass.results,
+                        ModesResults = pass.modes
+                    };
+                    pass.handle = job.Schedule();
+                    passes[p] = pass;
+                }
+                s_mkMoveSchedule.End();
+                JobHandle.ScheduleBatchedJobs();
+
+                // Pass 2: write and send each player's packets, completing its job first. The packet writers are shared, so this stays sequential.
+                for (int p = 0; p < passes.Count; ++p)
+                {
+                    MovementPlayerPass pass = passes[p];
+                    connectionId = pass.connectionId;
+                    BasePlayerCharacterEntity receiverEntity = pass.receiver;
+
+                    s_mkMoveJob.Begin();
+                    pass.handle.Complete();
+                    s_mkMoveJob.End();
+
+                    s_mkMoveResults.Begin();
+                    // Prepare packets per player: WritePacket resets the shared writers, so each
+                    // player gets a fresh header and counters instead of accumulating prior players' states.
+                    TransportHandler.WritePacket(reliableWriter, GameNetworkingConsts.EntityState);
+                    reliableWriter.PutPackedLong(writeTimestamp);
+                    posBeforeWriteReliableStateCount = reliableWriter.Length;
+                    reliableStateCount = 0;
+                    reliableWriter.Put(reliableStateCount);
+
+                    TransportHandler.WritePacket(unreliableWriter, GameNetworkingConsts.EntityState);
+                    unreliableWriter.PutPackedLong(writeTimestamp);
+                    posBeforeWriteUnreliableStateCount = unreliableWriter.Length;
+                    unreliableStateCount = 0;
+                    unreliableWriter.Put(unreliableStateCount);
+                    posAfterWriteUnreliableStateCount = unreliableWriter.Length;
+
+                    for (int i = 0; i < pass.nonQuantizedCount; ++i)
+                    {
+                        uint objectId = nonQuantizedIds[pass.nonQuantizedStart + i];
+                        if (!_entityMovementDataHandlers.TryGetValue(objectId, out IEntityMovementDataHandler dataHandler))
+                            continue;
                         stateDataWriter.Reset();
                         if (!dataHandler.WriteServerState(writeTimestamp, stateDataWriter, out bool shouldSendReliably))
                             continue;
@@ -967,66 +1126,103 @@ namespace MultiplayerARPG
                         AppendState(objectId, shouldSendReliably);
                     }
 
-                    jobObjectIds = new NativeArray<uint>(quantizedObjectIds.Count, Allocator.TempJob);
-                    for (int i = 0; i < quantizedObjectIds.Count; ++i)
-                    {
-                        jobObjectIds[i] = quantizedObjectIds[i];
-                    }
-                    movementResults = new NativeList<MovementResult>(Mathf.Max(1, quantizedObjectIds.Count), Allocator.TempJob);
-                    modesResults = new NativeHashMap<uint, byte>(Mathf.Max(1, quantizedObjectIds.Count), Allocator.TempJob);
-
-                    MovementJob job = new MovementJob
-                    {
-                        previousModes = receiverEntity.EntityCompressionModes,
-                        gridData = DefaultGridManagerComponent.Instance.GridData,
-                        objectIds = jobObjectIds,
-                        entityData = movementDatas,
-                        receivingPlayerPosition = playerCharacter.CurrentPosition,
-                        movementResults = movementResults,
-                        ModesResults = modesResults
-                    };
-                    job.Schedule().Complete();
-
                     receiverEntity.EntityCompressionModes.Clear();
-                    var modesEnumerator = modesResults.GetEnumerator();
+                    var modesEnumerator = pass.modes.GetEnumerator();
                     while (modesEnumerator.MoveNext())
                     {
                         var kv = modesEnumerator.Current;
                         receiverEntity.EntityCompressionModes.TryAdd(kv.Key, kv.Value);
                     }
 
-                    foreach (MovementResult movementResult in movementResults)
+                    if (!_sentMovementStates.TryGetValue(connectionId, out Dictionary<uint, SentMovementState> sentStates))
+                        _sentMovementStates[connectionId] = sentStates = new Dictionary<uint, SentMovementState>();
+                    foreach (MovementResult movementResult in pass.results)
                     {
+                        // Distance send rate: reliable states (state changes) always go; unreliable position updates thin out with distance, staggered by object id
+                        if (!movementResult.reliably && pass.modes.TryGetValue(movementResult.objectId, out byte mode))
+                        {
+                            int every = mode == 3 ? farMovementSendEveryNTicks : mode == 4 ? midMovementSendEveryNTicks : 1;
+                            if (every > 1 && (_movementSendTick + movementResult.objectId) % (uint)every != 0)
+                                continue;
+                        }
                         stateDataWriter.Reset();
-                        forceAppliersByObjectId.TryGetValue(movementResult.objectId, out List<EntityMovementForceApplier> entityForceAppliers);
+                        List<EntityMovementForceApplier> entityForceAppliers = _movementCache.TryGetValue(movementResult.objectId, out CachedMovement cachedMovement) ? cachedMovement.forceAppliers : null;
+                        // Idle skip: unreliable, identical to what this receiver last got, nothing pushing the entity
+                        SentMovementState sent = default;
+                        bool hasSent = false;
+                        bool trackIdle = idleMovementKeepAliveTicks > 0 && !movementResult.reliably &&
+                            (entityForceAppliers == null || entityForceAppliers.Count == 0);
+                        if (trackIdle)
+                        {
+                            hasSent = sentStates.TryGetValue(movementResult.objectId, out sent) && IsSameMovementState(sent, movementResult);
+                            if (hasSent && sent.repeats >= idleMovementRepeatSends &&
+                                (_movementSendTick + movementResult.objectId) % (uint)idleMovementKeepAliveTicks != 0)
+                                continue;
+                        }
                         if (!DefaultGridManagerComponent.Instance.WriteEntityServerState(stateDataWriter, movementResult, entityForceAppliers))
                             continue;
                         AppendState(movementResult.objectId, movementResult.reliably);
+                        if (trackIdle)
+                        {
+                            sentStates[movementResult.objectId] = new SentMovementState
+                            {
+                                movementState = movementResult.movementState,
+                                extraMovementState = movementResult.extraMovementState,
+                                position = movementResult.position,
+                                compressedYAngle = movementResult.compressedYAngle,
+                                repeats = hasSent ? sent.repeats + 1 : 0,
+                            };
+                        }
+                        else
+                        {
+                            // Reliable or forced send: the next unreliable state must go out
+                            sentStates.Remove(movementResult.objectId);
+                        }
                     }
-                }
-                finally
-                {
-                    movementDatas.Dispose();
-                    if (jobObjectIds.IsCreated)
-                        jobObjectIds.Dispose();
-                    if (movementResults.IsCreated)
-                        movementResults.Dispose();
-                    if (modesResults.IsCreated)
-                        modesResults.Dispose();
-                }
+                    // Entities that left this receiver's view: forget them so they resend when they come back
+                    if (sentStates.Count > pass.results.Length)
+                    {
+                        _sentMovementStaleObjects.Clear();
+                        foreach (uint id in sentStates.Keys)
+                        {
+                            if (!pass.modes.ContainsKey(id))
+                                _sentMovementStaleObjects.Add(id);
+                        }
+                        foreach (uint id in _sentMovementStaleObjects)
+                            sentStates.Remove(id);
+                    }
+                    s_mkMoveResults.End();
 
-                // Send reliable data to client
-                if (reliableStateCount > 0)
-                {
-                    int lastPosition = reliableWriter.Length;
-                    reliableWriter.SetPosition(posBeforeWriteReliableStateCount);
-                    reliableWriter.Put(reliableStateCount);
-                    reliableWriter.SetPosition(lastPosition);
-                    ServerSendMessage(connectionId, BaseGameEntity.MOVEMENT_DATA_CHANNEL, DeliveryMethod.ReliableOrdered, reliableWriter);
+                    // Send reliable data to client
+                    if (reliableStateCount > 0)
+                    {
+                        int lastPosition = reliableWriter.Length;
+                        reliableWriter.SetPosition(posBeforeWriteReliableStateCount);
+                        reliableWriter.Put(reliableStateCount);
+                        reliableWriter.SetPosition(lastPosition);
+                        ServerSendMessage(connectionId, BaseGameEntity.MOVEMENT_DATA_CHANNEL, DeliveryMethod.ReliableOrdered, reliableWriter);
+                    }
+                    // Send unreliable data to client
+                    if (unreliableStateCount > 0)
+                        SendUnreliablePacket();
                 }
-                // Send unreliable data to client
-                if (unreliableStateCount > 0)
-                    SendUnreliablePacket();
+            }
+            finally
+            {
+                // Jobs must finish before their containers are disposed, also when something threw above
+                foreach (MovementPlayerPass pass in passes)
+                {
+                    pass.handle.Complete();
+                    if (pass.ids.IsCreated)
+                        pass.ids.Dispose();
+                    if (pass.results.IsCreated)
+                        pass.results.Dispose();
+                    if (pass.modes.IsCreated)
+                        pass.modes.Dispose();
+                }
+                passes.Clear();
+                if (sharedMovementData.IsCreated)
+                    sharedMovementData.Dispose();
             }
             _serverStateFlagsPass.ConsumeAll();
         }
