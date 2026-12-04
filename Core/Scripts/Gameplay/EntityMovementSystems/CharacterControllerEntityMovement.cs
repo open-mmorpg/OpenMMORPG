@@ -293,12 +293,14 @@ namespace MultiplayerARPG
         {
             Functions.OnSetOwnerClient(isOwnerClient);
             CacheCharacterController.enabled = Functions.CanSimulateMovement();
+            onControllerReenabled?.Invoke(this);
         }
 
         private void OnEnable()
         {
             Functions.ComponentEnabled();
             CacheCharacterController.enabled = Functions.CanSimulateMovement();
+            onControllerReenabled?.Invoke(this);
             UpdateManager.Register(this);
         }
 
@@ -504,7 +506,11 @@ namespace MultiplayerARPG
             CacheCharacterController.enabled = false;
             EntityTransform.position = position;
             CacheCharacterController.enabled = preChangedEnabled;
+            // Re-enabling the controller resets Physics.IgnoreCollision pairs; listeners (map layering) re-apply them
+            onControllerReenabled?.Invoke(this);
         }
+
+        public static event System.Action<CharacterControllerEntityMovement> onControllerReenabled;
 
         public void MarkMovementBoundsDirty()
         {
