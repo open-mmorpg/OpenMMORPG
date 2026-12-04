@@ -436,6 +436,7 @@ namespace LiteNetLibManager
             if (syncBaseLine)
                 _latestServerBaseLineSyncTime = currentTime;
 
+            s_mkSyncFilter.Begin();
             if (_updatingServerSyncElements.Count > 0)
             {
                 // Filter which elements can be synced
@@ -456,16 +457,25 @@ namespace LiteNetLibManager
                 }
             }
 
+            s_mkSyncFilter.End();
+
             foreach (var playerKvp in Players)
             {
                 tempPlayer = playerKvp.Value;
                 if (!tempPlayer.IsReady)
                     continue;
+                s_mkSyncBaseline.Begin();
                 SyncGameStateToClient(tempPlayer);
+                s_mkSyncBaseline.End();
                 if (!syncBaseLine)
+                {
+                    s_mkSyncDelta.Begin();
                     SyncDeltaDataToClient(tempPlayer);
+                    s_mkSyncDelta.End();
+                }
             }
 
+            s_mkSynced.Begin();
             if (_updatingServerSyncElements.Count > 0)
             {
                 for (int i = _updatingServerSyncElements.Count - 1; i >= 0; --i)
@@ -473,7 +483,13 @@ namespace LiteNetLibManager
                     _updatingServerSyncElements[i].Synced(tick, syncBaseLine);
                 }
             }
+            s_mkSynced.End();
         }
+
+        private static readonly Unity.Profiling.ProfilerMarker s_mkSyncFilter = new Unity.Profiling.ProfilerMarker("LNL.Sync.Filter (CanSyncFromServer)");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkSyncBaseline = new Unity.Profiling.ProfilerMarker("LNL.Sync.WriteBaseline");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkSyncDelta = new Unity.Profiling.ProfilerMarker("LNL.Sync.WriteDelta");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkSynced = new Unity.Profiling.ProfilerMarker("LNL.Sync.Synced");
 
         private void ProceedClientGameStateSync(uint tick)
         {

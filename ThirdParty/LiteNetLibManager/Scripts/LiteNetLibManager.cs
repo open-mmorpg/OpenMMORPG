@@ -156,12 +156,23 @@ namespace LiteNetLibManager
             RegisterMessages();
         }
 
+        private static readonly Unity.Profiling.ProfilerMarker s_mkLogicUpdater = new Unity.Profiling.ProfilerMarker("LNL.LogicUpdater");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkServerReceive = new Unity.Profiling.ProfilerMarker("LNL.Server.Update (receive+handlers)");
+
         protected virtual void Update()
         {
             if (IsServer || IsClient)
+            {
+                s_mkLogicUpdater.Begin();
                 _logicUpdater.Update();
+                s_mkLogicUpdater.End();
+            }
             if (IsServer)
+            {
+                s_mkServerReceive.Begin();
                 Server.Update();
+                s_mkServerReceive.End();
+            }
             if (IsClient)
                 Client.Update();
         }

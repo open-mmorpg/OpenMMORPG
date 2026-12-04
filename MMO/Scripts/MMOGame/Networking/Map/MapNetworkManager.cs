@@ -169,7 +169,9 @@ namespace MultiplayerARPG.MMO
                 }
 
                 // Data Updating
+                s_mkProceedSaving.Begin();
                 DataUpdater.ProceedSaving();
+                s_mkProceedSaving.End();
 
                 if (IsInstanceMap())
                 {
@@ -191,10 +193,15 @@ namespace MultiplayerARPG.MMO
                 }
 
                 // Reload cached parties/guilds, forget the ones nobody here belongs to
+                s_mkSocialCaches.Begin();
                 UpdateSocialGroupCaches(currentTime);
+                s_mkSocialCaches.End();
             }
 #endif
         }
+
+        private static readonly Unity.Profiling.ProfilerMarker s_mkProceedSaving = new Unity.Profiling.ProfilerMarker("MapNM.ProceedSaving");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkSocialCaches = new Unity.Profiling.ProfilerMarker("MapNM.UpdateSocialGroupCaches");
 
         protected override void Clean()
         {

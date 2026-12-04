@@ -112,18 +112,28 @@ namespace LiteNetLibManager
 
         protected override void OnServerUpdate(LogicUpdater updater)
         {
+            s_mkStateSyncAll.Begin();
             ProceedServerGameStateSync(updater.LocalTick);
+            s_mkStateSyncAll.End();
             // Send ping from server
             _serverSendPingCountDown -= updater.DeltaTime;
             if (_serverSendPingCountDown <= 0f)
             {
+                s_mkPing.Begin();
                 SendServerPing();
+                s_mkPing.End();
                 _serverSendPingCountDown = pingDuration;
             }
             if (InterestManager == null)
                 InterestManager = _defaultInterestManager;
+            s_mkInterest.Begin();
             InterestManager.UpdateInterestManagement(updater.DeltaTimeF);
+            s_mkInterest.End();
         }
+
+        private static readonly Unity.Profiling.ProfilerMarker s_mkStateSyncAll = new Unity.Profiling.ProfilerMarker("LNL.StateSyncAll");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkPing = new Unity.Profiling.ProfilerMarker("LNL.SendServerPing");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkInterest = new Unity.Profiling.ProfilerMarker("LNL.UpdateInterestManagement");
 
         protected override void OnClientUpdate(LogicUpdater updater)
         {
