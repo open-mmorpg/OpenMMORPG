@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kitVersion": "dev",
-  "builtFrom": "1930de081fcf",
+  "builtFrom": "c5d8613ea578+",
   "prefix": "Assets/OpenMMORPG",
   "pipelines": [
     {
@@ -606,11 +606,11 @@
         },
         {
           "path": "Demo/Shaders/PropSignEmblem.shader",
-          "hash": "1f24f32ecd864dd777189de30bbbd0546d1b0120"
+          "hash": "6497403c785c3857321d31f691e11ff623490775"
         },
         {
           "path": "Demo/Shaders/PropTrimVertexColor.shader",
-          "hash": "f890c698450144cf4a90324a12d99015be5d09f4"
+          "hash": "8e44c4f16b2188c72b07ea5175117368c1864017"
         },
         {
           "path": "Demo/Terrain/IslandTerrain.asset",
