@@ -637,7 +637,7 @@ namespace MultiplayerARPG
             for (int i = 0; i < stateCount; ++i)
             {
                 uint objectId = reader.GetPackedUInt();
-                int dataLength = reader.GetInt();
+                int dataLength = (int)reader.GetPackedUInt();
                 int positionBeforeRead = reader.Position;
                 // Every state resumes at its length (ReadServerEntityState),
                 // so a length the packet can't hold leaves nothing after it to trust (a negative one would seek back
@@ -779,7 +779,7 @@ namespace MultiplayerARPG
                     if (shouldSendReliably)
                     {
                         reliableWriter.PutPackedUInt(objectId);
-                        reliableWriter.Put(EntityMovementDataBuffers.StateDataWriter.Length);
+                        reliableWriter.PutPackedUInt((uint)EntityMovementDataBuffers.StateDataWriter.Length);
                         reliableWriter.Put(EntityMovementDataBuffers.StateDataWriter.Data, 0, EntityMovementDataBuffers.StateDataWriter.Length);
                         reliableStateCount++;
                     }
@@ -805,7 +805,7 @@ namespace MultiplayerARPG
                             unreliableWriter.SetPosition(posAfterWriteUnreliableStateCount);
                         }
                         unreliableWriter.PutPackedUInt(objectId);
-                        unreliableWriter.Put(EntityMovementDataBuffers.StateDataWriter.Length);
+                        unreliableWriter.PutPackedUInt((uint)EntityMovementDataBuffers.StateDataWriter.Length);
                         unreliableWriter.Put(EntityMovementDataBuffers.StateDataWriter.Data, 0, EntityMovementDataBuffers.StateDataWriter.Length);
                         unreliableStateCount++;
                     }
@@ -878,7 +878,7 @@ namespace MultiplayerARPG
                 if (reliably)
                 {
                     reliableWriter.PutPackedUInt(objectId);
-                    reliableWriter.Put(stateDataWriter.Length);
+                    reliableWriter.PutPackedUInt((uint)stateDataWriter.Length);
                     reliableWriter.Put(stateDataWriter.Data, 0, stateDataWriter.Length);
                     reliableStateCount++;
                     return;
@@ -892,7 +892,7 @@ namespace MultiplayerARPG
                     unreliableWriter.SetPosition(posAfterWriteUnreliableStateCount);
                 }
                 unreliableWriter.PutPackedUInt(objectId);
-                unreliableWriter.Put(stateDataWriter.Length);
+                unreliableWriter.PutPackedUInt((uint)stateDataWriter.Length);
                 unreliableWriter.Put(stateDataWriter.Data, 0, stateDataWriter.Length);
                 unreliableStateCount++;
             }

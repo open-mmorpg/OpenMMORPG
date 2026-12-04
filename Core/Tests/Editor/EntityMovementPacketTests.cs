@@ -91,7 +91,7 @@ namespace MultiplayerARPG.Tests
                 for (int i = 0; i < count; ++i)
                 {
                     Assert.That(received.Add(reader.GetPackedUInt()), Is.True, "A subscribed state was repeated.");
-                    int length = reader.GetInt();
+                    int length = (int)reader.GetPackedUInt();
                     Assert.That(length, Is.EqualTo(40));
                     reader.SkipBytes(length);
                 }
@@ -189,7 +189,7 @@ namespace MultiplayerARPG.Tests
         private static void WriteFrame(NetDataWriter writer, uint objectId, int length, byte[] payload)
         {
             writer.PutPackedUInt(objectId);
-            writer.Put(length);
+            writer.PutPackedUInt((uint)length);
             writer.Put(payload);
         }
 

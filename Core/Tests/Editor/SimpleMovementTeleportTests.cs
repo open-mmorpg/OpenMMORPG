@@ -243,7 +243,7 @@ namespace MultiplayerARPG.Tests
             Assert.That(reader.GetPackedLong(), Is.EqualTo(Timestamp));
             Assert.That(reader.GetInt(), Is.EqualTo(1), "Each packet must contain exactly one state.");
             Assert.That(reader.GetPackedUInt(), Is.EqualTo(ObjectId));
-            Assert.That(reader.GetInt(), Is.EqualTo(reader.AvailableBytes));
+            Assert.That((int)reader.GetPackedUInt(), Is.EqualTo(reader.AvailableBytes));
             MovementTeleportState expected = MovementTeleportState.Requesting | MovementTeleportState.WaitingForResponse;
             if (stillMove)
             {

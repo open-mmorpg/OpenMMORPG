@@ -122,6 +122,38 @@ namespace MultiplayerARPG.Tests
         }
 
         [Test]
+        public void ServerState_RoundTripsForceAppliersWithPackedCount()
+        {
+            DefaultGridManagerComponent gridManager = CreateGridManager(true);
+            MovementResult movementResult = new MovementResult
+            {
+                objectId = 42,
+                position = QuantizedPosition.Encode(1f, 2f, 3f, CellSize, 6),
+            };
+            var forces = new List<EntityMovementForceApplier>
+            {
+                new EntityMovementForceApplier { Direction = Vector3.right, CurrentSpeed = 4f, Duration = 2f },
+            };
+
+            NetDataWriter writer = new NetDataWriter();
+            Assert.IsTrue(gridManager.WriteEntityServerState(writer, movementResult, forces));
+            NetDataWriter emptyWriter = new NetDataWriter();
+            Assert.IsTrue(gridManager.WriteEntityServerState(emptyWriter, movementResult, new List<EntityMovementForceApplier>()));
+
+            NetDataReader reader = Reader(writer);
+            reader.ClientReadSyncTransformMessage3D(out _, out _, out _, out _, out List<EntityMovementForceApplier> readForces);
+            Assert.IsTrue(reader.EndOfData);
+            Assert.AreEqual(1, readForces.Count);
+            Assert.AreEqual(4f, readForces[0].CurrentSpeed, 0.001f);
+            // An empty list is one packed count byte, so only the one force's bytes differ
+            NetDataReader emptyReader = Reader(emptyWriter);
+            emptyReader.ClientReadSyncTransformMessage3D(out _, out _, out _, out _, out List<EntityMovementForceApplier> emptyForces);
+            Assert.IsTrue(emptyReader.EndOfData);
+            Assert.AreEqual(0, emptyForces.Count);
+            Assert.AreEqual(0, emptyWriter.Data[emptyWriter.Length - 1]);
+        }
+
+        [Test]
         public void ServerState_IsNotWritten_WhenQuantizationIsDisabled()
         {
             DefaultGridManagerComponent gridManager = CreateGridManager(false);

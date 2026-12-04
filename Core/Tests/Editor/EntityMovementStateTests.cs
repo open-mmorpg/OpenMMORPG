@@ -258,7 +258,7 @@ namespace MultiplayerARPG.Tests
             Assert.That(reader.GetPackedLong(), Is.EqualTo(timestamp));
             Assert.That(reader.GetInt(), Is.EqualTo(1));
             Assert.That(reader.GetPackedUInt(), Is.EqualTo(objectId));
-            Assert.That(reader.GetInt(), Is.EqualTo(reader.AvailableBytes));
+            Assert.That((int)reader.GetPackedUInt(), Is.EqualTo(reader.AvailableBytes));
             return reader;
         }
 

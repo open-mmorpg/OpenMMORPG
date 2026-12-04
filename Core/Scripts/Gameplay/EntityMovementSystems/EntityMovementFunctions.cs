@@ -174,6 +174,14 @@ namespace MultiplayerARPG
                 position = reader.GetQuantizedPosition(DefaultGridManagerComponent.Instance.CellSize);
                 // Angle is byte-compressed by GridUtility.CompressAngle in MovementJob
                 yAngle = DecompressAngle(reader.GetByte());
+                // Packed count, mirrors WriteEntityServerState
+                uint forceCount = reader.GetPackedUInt();
+                if (forceCount > ushort.MaxValue)
+                    throw new System.InvalidOperationException($"Invalid force applier count: {forceCount}");
+                movementForceAppliers = new List<EntityMovementForceApplier>((int)forceCount);
+                for (uint i = 0; i < forceCount; ++i)
+                    movementForceAppliers.Add(reader.GetValue<EntityMovementForceApplier>());
+                return;
             }
             else
             {
