@@ -1,6 +1,5 @@
 ﻿using System.Collections.Generic;
 using Unity.Scripting.LifecycleManagement;
-using UnityEngine;
 
 namespace MultiplayerARPG
 {
@@ -11,11 +10,12 @@ namespace MultiplayerARPG
         public static readonly List<ChatMessage> ChatMessages = new List<ChatMessage>();
 
         /// <summary>
-        /// Every Play, not once in a static constructor: without a domain reload a static constructor does not run
-        /// again, and the client's chat event loses its handlers when a Play starts.
+        /// Starts recording the client's chat messages. A network manager calls this each time a client starts: stopping
+        /// a client or server cleans every handler off the client's chat event (<see cref="ClientGenericActions.Clean"/>),
+        /// and so does starting Play without a domain reload, so a handler added once would stop recording. Calling it
+        /// again adds no second handler.
         /// </summary>
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Subscribe()
+        public static void Subscribe()
         {
             ClientGenericActions.onClientReceiveChatMessage -= OnReceiveChat;
             ClientGenericActions.onClientReceiveChatMessage += OnReceiveChat;
