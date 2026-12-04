@@ -4,12 +4,14 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace XNodeEditor {
     /// <summary> A set of editor-only utilities and extensions for xNode </summary>
+    [NoAutoStaticsCleanup]
     public static class NodeEditorUtilities {
 
         /// <summary>C#'s Script Icon [The one MonoBhevaiour Scripts have].</summary>

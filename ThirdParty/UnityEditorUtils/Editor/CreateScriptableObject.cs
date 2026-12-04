@@ -4,6 +4,7 @@
 using System;
 using System.Reflection;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.ProjectWindowCallback;
 using UnityEngine;
@@ -32,6 +33,7 @@ namespace Insthync.UnityEditorUtils.Editor
     }
 #endif
 
+    [NoAutoStaticsCleanup]
     public class CreateScriptableObject : EditorWindow
     {
         public static readonly HashSet<string> assemblyNames = new HashSet<string>() { "Assembly-CSharp" };

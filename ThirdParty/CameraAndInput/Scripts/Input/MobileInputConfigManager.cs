@@ -1,9 +1,11 @@
-﻿using UnityEngine;
+﻿using Unity.Scripting.LifecycleManagement;
+using UnityEngine;
 using UnityEngine.UI;
 
 namespace Insthync.CameraAndInput
 {
-    public class MobileInputConfigManager : MonoBehaviour
+    [AutoStaticsCleanup]
+    public partial class MobileInputConfigManager : MonoBehaviour
     {
         public static MobileInputConfigManager Instance { get; private set; }
 

@@ -3,10 +3,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LiteNetLibManager.Serialization
 {
+    [NoAutoStaticsCleanup]
     public static partial class ReaderRegistry
     {
         private static readonly Dictionary<Type, Func<NetDataReader, object>> _readers = new Dictionary<Type, Func<NetDataReader, object>>();

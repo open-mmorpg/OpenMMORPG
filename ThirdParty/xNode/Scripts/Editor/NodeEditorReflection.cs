@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
 #if UNITY_2019_1_OR_NEWER && USE_ADVANCED_GENERIC_MENU
@@ -11,6 +12,7 @@ using GenericMenu = XNodeEditor.AdvancedGenericMenu;
 
 namespace XNodeEditor {
     /// <summary> Contains reflection-related extensions built for xNode </summary>
+    [NoAutoStaticsCleanup]
     public static class NodeEditorReflection {
         [NonSerialized] private static Dictionary<Type, Color> nodeTint;
         [NonSerialized] private static Dictionary<Type, int> nodeWidth;

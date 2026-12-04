@@ -1,12 +1,14 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Unity.Scripting.LifecycleManagement;
 #if UNITY_5_3_OR_NEWER || (!NET && !NETCOREAPP)
 using UnityEngine;
 #endif
 
 namespace Insthync.DevExtension
 {
+    [NoAutoStaticsCleanup]
     public static class DevExtUtils
     {
         // NOTE: Use `Type` not `RuntimeTypeHandle` as the key because `RuntimeTypeHandle` comparison is slower than `Type` reference comparison, and `Type` is already cached by the runtime, so it won't cause additional memory usage.

@@ -1,10 +1,12 @@
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
 
 namespace Insthync.GraphicSettings
 {
-    public class UrpPostProcessSetting : MonoBehaviour, IGraphicSetting
+    [AutoStaticsCleanup]
+    public partial class UrpPostProcessSetting : MonoBehaviour, IGraphicSetting
     {
         public enum Setting : int
         {
