@@ -14,7 +14,22 @@ namespace MultiplayerARPG.MMO
             if (playerCharacterData == null)
                 return;
             _updateState |= appendState;
-            _playerCharacterData = playerCharacterData.CloneTo(new PlayerCharacterData());
+            // The DB only writes the parts flagged in _updateState, so clone only those (position-only saves skip inventory etc.)
+            _playerCharacterData = playerCharacterData.CloneTo(new PlayerCharacterData(),
+                withEquipWeapons: _updateState.Has(TransactionUpdateCharacterState.Items),
+                withAttributes: _updateState.Has(TransactionUpdateCharacterState.Attributes),
+                withSkills: _updateState.Has(TransactionUpdateCharacterState.Skills),
+                withSkillUsages: _updateState.Has(TransactionUpdateCharacterState.SkillUsages),
+                withBuffs: _updateState.Has(TransactionUpdateCharacterState.Buffs),
+                withEquipItems: _updateState.Has(TransactionUpdateCharacterState.Items),
+                withNonEquipItems: _updateState.Has(TransactionUpdateCharacterState.Items),
+                withSummons: _updateState.Has(TransactionUpdateCharacterState.Summons),
+                withHotkeys: _updateState.Has(TransactionUpdateCharacterState.Hotkeys),
+                withQuests: _updateState.Has(TransactionUpdateCharacterState.Quests),
+                withCurrencies: _updateState.Has(TransactionUpdateCharacterState.Currencies),
+                withServerCustomData: _updateState.Has(TransactionUpdateCharacterState.ServerCustomData),
+                withPrivateCustomData: _updateState.Has(TransactionUpdateCharacterState.PrivateCustomData),
+                withPublicCustomData: _updateState.Has(TransactionUpdateCharacterState.PublicCustomData));
         }
 
         public async UniTask<bool> ProceedSave(MapNetworkManagerDataUpdater updater)
