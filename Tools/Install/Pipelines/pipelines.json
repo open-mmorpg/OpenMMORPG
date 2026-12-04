@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kitVersion": "dev",
-  "builtFrom": "1cb32bf4e9bf",
+  "builtFrom": "1930de081fcf",
   "prefix": "Assets/OpenMMORPG",
   "pipelines": [
     {
@@ -250,7 +250,7 @@
         },
         {
           "path": "Demo/Editor/TerrainShaderRepair.cs",
-          "hash": "bf13845abd12753f3ae6298c084cfca506ab2cf7"
+          "hash": "a5835dcd751ebf1182e499ad0d44172bd665df8b"
         },
         {
           "path": "Demo/Materials/BaseColor.mat",
@@ -538,11 +538,11 @@
         },
         {
           "path": "Demo/Scripts/StylizedWaterSurface.cs",
-          "hash": "88fefe8ce409a7ed077a508b1060e905b2500234"
+          "hash": "e249297e1036b670a239221c48cd85eccd3ca78e"
         },
         {
           "path": "Demo/Scripts/TimeOfDayLight.cs",
-          "hash": "53be3673cf76dbf525d8e080da67399ecd302268"
+          "hash": "22b066f0129cb04b123727dd347c39579a6f6e64"
         },
         {
           "path": "Demo/Scripts/UICharacterPaperDoll.cs",
@@ -550,7 +550,7 @@
         },
         {
           "path": "Demo/Scripts/UnderwaterCameraEffect.cs",
-          "hash": "249b6be8207a7856d4c42ff53b71c5379f81b0e3"
+          "hash": "da4adc5b117853425766e06da3135a0be61c2bf7"
         },
         {
           "path": "Demo/Settings/DemoURP.asset",
@@ -634,7 +634,7 @@
         },
         {
           "path": "ThirdParty/GraphicSettings/Scripts/UrpPostProcessSetting.cs",
-          "hash": "7fb261175412dbae7c600cf22c08589ac41835bd"
+          "hash": "5008bb46853e9b8ad0e6f8f5a6d68a962fa49b1a"
         },
         {
           "path": "ThirdParty/GraphicSettings/Scripts/UrpResolutionScalingSetting.cs",
@@ -972,7 +972,7 @@
         },
         {
           "path": "Demo/Editor/TerrainShaderRepair.cs",
-          "hash": "3ac3d7c3f162fa3fd47f08ce230c88e2469620b8"
+          "hash": "fb63a7a0bec57b465f3817080447736f95ba57f5"
         },
         {
           "path": "Demo/Materials/BaseColor.mat",
@@ -1264,11 +1264,11 @@
         },
         {
           "path": "Demo/Scripts/StylizedWaterSurface.cs",
-          "hash": "8625b1393f14fb89155923821745a7fb485e6546"
+          "hash": "98d0a1caedd4445c2fb37d065f1cc13d06ff5be3"
         },
         {
           "path": "Demo/Scripts/TimeOfDayLight.cs",
-          "hash": "43d4a3ddbad53e7f6dc5faa28ac8086de5afdd5b"
+          "hash": "5609bbfbd96f88b2f2a2148f4ecc5dbdb81cf598"
         },
         {
           "path": "Demo/Scripts/UICharacterPaperDoll.cs",
@@ -1276,7 +1276,7 @@
         },
         {
           "path": "Demo/Scripts/UnderwaterCameraEffect.cs",
-          "hash": "4d148949e0ec0e7c84f5294f665f6534f5f968b7"
+          "hash": "6477de4337910e58b87423b6542807290cc40830"
         },
         {
           "path": "Demo/Settings/DemoDungeonVolumeProfile.asset",
@@ -1376,7 +1376,7 @@
         },
         {
           "path": "ThirdParty/GraphicSettings/Scripts/HdrpGraphicRuntime.cs",
-          "hash": "1d1d52739b3c44ad6c2a87a4bbb36b26776ffd06"
+          "hash": "4cd6099e6c1fc8731a8f6cacf55583e15ce64ab3"
         },
         {
           "path": "ThirdParty/GraphicSettings/Scripts/ShadowsSetting.cs",
@@ -1388,7 +1388,7 @@
         },
         {
           "path": "ThirdParty/GraphicSettings/Scripts/UrpPostProcessSetting.cs",
-          "hash": "aa7605901e1c081e978eece74f603fd86c7bbacb"
+          "hash": "e5237b64345a867e4b7a037ffcda019f84bd3667"
         },
         {
           "path": "ThirdParty/GraphicSettings/Scripts/UrpResolutionScalingSetting.cs",
