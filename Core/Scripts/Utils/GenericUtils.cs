@@ -4,6 +4,7 @@ using TMPro;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Networking;
@@ -12,6 +13,7 @@ using UnityEngine.UI;
 
 namespace MultiplayerARPG
 {
+    [NoAutoStaticsCleanup]
     public static partial class GenericUtils
     {
         /// <summary>

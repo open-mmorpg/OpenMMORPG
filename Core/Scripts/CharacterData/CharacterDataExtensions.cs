@@ -1,10 +1,12 @@
 ﻿using LiteNetLibManager;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.Pool;
 
 namespace MultiplayerARPG
 {
+    [NoAutoStaticsCleanup]
     public static partial class CharacterDataExtensions
     {
         public static BaseCharacter GetDatabase(this ICharacterData data)

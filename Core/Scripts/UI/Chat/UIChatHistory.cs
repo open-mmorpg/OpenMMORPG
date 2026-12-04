@@ -1,14 +1,23 @@
 ﻿using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
+using UnityEngine;
 
 namespace MultiplayerARPG
 {
-    public static class UIChatHistory
+    [AutoStaticsCleanup]
+    public static partial class UIChatHistory
     {
         public const int MAX_CHAT_HISTORY = 50;
         public static readonly List<ChatMessage> ChatMessages = new List<ChatMessage>();
 
-        static UIChatHistory()
+        /// <summary>
+        /// Every Play, not once in a static constructor: without a domain reload a static constructor does not run
+        /// again, and the client's chat event loses its handlers when a Play starts.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Subscribe()
         {
+            ClientGenericActions.onClientReceiveChatMessage -= OnReceiveChat;
             ClientGenericActions.onClientReceiveChatMessage += OnReceiveChat;
         }
 

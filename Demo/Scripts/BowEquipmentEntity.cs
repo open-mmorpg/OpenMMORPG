@@ -1,5 +1,6 @@
 using Insthync.ManagedUpdating;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace MultiplayerARPG
@@ -30,7 +31,8 @@ namespace MultiplayerARPG
     /// once the drawing hand is where the animation and the IK have finally put it, rather than in
     /// a LateUpdate of its own that came before or after them as Unity happened to order it.
     /// </summary>
-    public class BowEquipmentEntity : EquipmentEntity, IManagedLateUpdate
+    [AutoStaticsCleanup]
+    public partial class BowEquipmentEntity : EquipmentEntity, IManagedLateUpdate
     {
         /// <summary>Where the arrow is between leaving the quiver and leaving the string.</summary>
         private enum Phase

@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.AI;
 #if UNITY_EDITOR
@@ -26,6 +27,7 @@ namespace MultiplayerARPG
         FullyRandom,
     }
 
+    [NoAutoStaticsCleanup]
     public class GameArea : MonoBehaviour
     {
         protected static System.Random randomizer = new System.Random();

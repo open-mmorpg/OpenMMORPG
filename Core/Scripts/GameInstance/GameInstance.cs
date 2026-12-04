@@ -5,6 +5,7 @@ using Insthync.DevExtension;
 using Insthync.UnityEditorUtils;
 using LiteNetLibManager;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 #if !DISABLE_ADDRESSABLES
 using UnityEngine.AddressableAssets;
@@ -72,6 +73,7 @@ namespace MultiplayerARPG
 
     [DefaultExecutionOrder(DefaultExecutionOrders.GAME_INSTANCE)]
     [RequireComponent(typeof(EventSystemManager))]
+    [AutoStaticsCleanup]
     public partial class GameInstance : MonoBehaviour
     {
         public const string KEY_REFRESH_TOKEN = "__REFRESH_TOKEN";

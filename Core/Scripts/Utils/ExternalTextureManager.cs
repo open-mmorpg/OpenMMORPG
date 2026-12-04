@@ -1,12 +1,14 @@
 using Cysharp.Threading.Tasks;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.Networking;
 
 namespace MultiplayerARPG
 {
-    public static class ExternalTextureManager
+    [AutoStaticsCleanup]
+    public static partial class ExternalTextureManager
     {
         private static ConcurrentDictionary<string, object> s_loadingTextures = new ConcurrentDictionary<string, object>();
         private static ConcurrentDictionary<string, Texture2D> s_loadedTextures = new ConcurrentDictionary<string, Texture2D>();

@@ -1,10 +1,12 @@
 ﻿using Insthync.AddressableAssetTools;
 using Insthync.DevExtension;
 using Insthync.ManagedUpdating;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace MultiplayerARPG
 {
+    [AutoStaticsCleanup]
     public abstract partial class BasePlayerCharacterController : MonoBehaviour, IManagedUpdate
     {
         public struct UsingSkillData

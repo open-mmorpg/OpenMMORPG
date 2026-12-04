@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Net.Sockets;
 using LiteNetLib;
 using LiteNetLib.Utils;
+using Unity.Scripting.LifecycleManagement;
 
 #if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
 using UnityEngine;
@@ -20,6 +21,7 @@ namespace MultiplayerARPG.MMO
 #if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
     [DefaultExecutionOrder(DefaultExecutionOrders.DATABASE_NETWORK_MANAGER)]
 #endif
+    [AutoStaticsCleanup]
     public partial class DatabaseNetworkManager : LiteNetLibManager.LiteNetLibManager
     {
 #if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE

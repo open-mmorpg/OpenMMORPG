@@ -4,10 +4,12 @@ using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using System.IO;
+using Unity.Scripting.LifecycleManagement;
 
 namespace OpenMMORPG.EditorTools
 {
     [InitializeOnLoad]
+    [NoAutoStaticsCleanup]
     static class SceneAutoLoader
     {
         private const string SettingsFilePath = "ProjectSettings/SceneAutoLoader.json";

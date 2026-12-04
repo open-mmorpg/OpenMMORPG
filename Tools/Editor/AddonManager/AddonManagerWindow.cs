@@ -4,6 +4,7 @@
  * Version: 1.1
  */
 
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEditor;
 using System.Collections.Generic;
@@ -11,6 +12,7 @@ using System.Linq;
 
 namespace OpenMMORPG.AddonManager
 {
+	[NoAutoStaticsCleanup]
 	public static class Constants
 	{
 		public static IReadOnlyList<string> Categories { get; } = new List<string>
