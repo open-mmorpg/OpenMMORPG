@@ -5,12 +5,25 @@ using Unity.Mathematics;
 
 namespace Insthync.SpatialPartitioningSystems
 {
+    public struct SpatialQuery
+    {
+        public SpatialObjectShape Shape;
+        public float3 Center;
+        // Sphere only
+        public float Radius;
+        // Box only
+        public float3 Extents;
+    }
+
+    /// <summary>
+    /// Runs every query of a pass in one job. Query i writes the ids of the objects it found to index i of Results.
+    /// </summary>
     [BurstCompile]
-    public struct QuerySphereJob : IJob
+    public struct QueryJob : IJobParallelFor
     {
         [ReadOnly] public NativeParallelMultiHashMap<int, SpatialObject> CellToObjects;
-        public float3 QueryCenter;
-        public float QueryRadius;
+        [ReadOnly] public NativeArray<SpatialQuery> Queries;
+        public NativeStream.Writer Results;
         public float CellSize;
         public float3 WorldMin;
         public int GridSizeX;
@@ -19,20 +32,28 @@ namespace Insthync.SpatialPartitioningSystems
         public bool DisableXAxis;
         public bool DisableYAxis;
         public bool DisableZAxis;
-        public NativeList<SpatialObject> Results;
 
-        public void Execute()
+        public void Execute(int index)
         {
-            QueryCenter = new float3(
-                DisableXAxis ? 0 : QueryCenter.x,
-                DisableYAxis ? 0 : QueryCenter.y,
-                DisableZAxis ? 0 : QueryCenter.z);
-            if (QueryRadius < 0f)
+            Results.BeginForEachIndex(index);
+            SpatialQuery query = Queries[index];
+            float3 center = new float3(
+                DisableXAxis ? 0 : query.Center.x,
+                DisableYAxis ? 0 : query.Center.y,
+                DisableZAxis ? 0 : query.Center.z);
+            bool isSphere = query.Shape == SpatialObjectShape.Sphere;
+            if (isSphere && query.Radius < 0f)
+            {
+                Results.EndForEachIndex();
                 return;
-            float radiusSquared = QueryRadius * QueryRadius;
-            float3 queryExtentVec = new float3(QueryRadius);
-            float3 queryMin = QueryCenter - queryExtentVec;
-            float3 queryMax = QueryCenter + queryExtentVec;
+            }
+            float radiusSquared = query.Radius * query.Radius;
+            float3 extents = isSphere ? new float3(query.Radius) : new float3(
+                DisableXAxis ? 0 : query.Extents.x,
+                DisableYAxis ? 0 : query.Extents.y,
+                DisableZAxis ? 0 : query.Extents.z);
+            float3 queryMin = center - extents;
+            float3 queryMax = center + extents;
             int3 minCell = QueryFunctions.GetCellIndex(queryMin, WorldMin, CellSize, DisableXAxis, DisableYAxis, DisableZAxis);
             int3 maxCell = QueryFunctions.GetCellIndex(queryMax, WorldMin, CellSize, DisableXAxis, DisableYAxis, DisableZAxis);
 
@@ -53,15 +74,18 @@ namespace Insthync.SpatialPartitioningSystems
                         do
                         {
                             // Each object is stored in exactly one cell.
-                            if (math.distancesq(QueryCenter, spatialObject.position) <= radiusSquared)
-                            {
-                                Results.Add(spatialObject);
-                            }
+                            float3 position = spatialObject.position;
+                            bool inside = isSphere
+                                ? math.distancesq(center, position) <= radiusSquared
+                                : math.all(position >= queryMin & position <= queryMax);
+                            if (inside)
+                                Results.Write(spatialObject.objectId);
                         }
                         while (CellToObjects.TryGetNextValue(out spatialObject, ref iterator));
                     }
                 }
             }
+            Results.EndForEachIndex();
         }
     }
 }
