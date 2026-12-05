@@ -210,7 +210,7 @@ namespace MultiplayerARPG
                     }
                     else
                     {
-                        hitCount = Physics.RaycastNonAlloc(_previousPosition.Value, dir, _hits3D, dist, layerMask, QueryTriggerInteraction.Collide);
+                        hitCount = PhysicUtils.SceneOf(this).Raycast(_previousPosition.Value, dir, _hits3D, dist, layerMask, QueryTriggerInteraction.Collide);
                     }
                     break;
                 case HitDetectionMode.SphereCast:
@@ -218,7 +218,7 @@ namespace MultiplayerARPG
                         hitCount = Physics2D.CircleCast(_previousPosition.Value, sphereCastRadius, dir, PhysicUtils.CreateContactFilter2D(layerMask), _hits2D, dist);
                     else
                     {
-                        hitCount = Physics.SphereCastNonAlloc(_previousPosition.Value, sphereCastRadius, dir, _hits3D, dist, layerMask, QueryTriggerInteraction.Collide);
+                        hitCount = PhysicUtils.SceneOf(this).SphereCast(_previousPosition.Value, sphereCastRadius, dir, _hits3D, dist, layerMask, QueryTriggerInteraction.Collide);
                     }
                     break;
                 case HitDetectionMode.BoxCast:
@@ -226,7 +226,7 @@ namespace MultiplayerARPG
                         hitCount = Physics2D.BoxCast(_previousPosition.Value, new Vector2(boxCastSize.x, boxCastSize.y), Vector2.SignedAngle(Vector2.zero, dir), dir, PhysicUtils.CreateContactFilter2D(layerMask), _hits2D, dist);
                     else
                     {
-                        hitCount = Physics.BoxCastNonAlloc(_previousPosition.Value, boxCastSize * 0.5f, dir, _hits3D, CacheTransform.rotation, dist, layerMask, QueryTriggerInteraction.Collide);
+                        hitCount = PhysicUtils.SceneOf(this).BoxCast(_previousPosition.Value, boxCastSize * 0.5f, dir, _hits3D, CacheTransform.rotation, dist, layerMask, QueryTriggerInteraction.Collide);
                     }
                     break;
             }
@@ -248,7 +248,7 @@ namespace MultiplayerARPG
             if (_overlappedInsideColliderOnce)
                 return false;
             _overlappedInsideColliderOnce = true;
-            int count = Physics.OverlapSphereNonAlloc(currentPosition, insideColliderOverlappingRadius, _overlaps3D, layerMask, QueryTriggerInteraction.Collide);
+            int count = PhysicUtils.SceneOf(this).OverlapSphere(currentPosition, insideColliderOverlappingRadius, _overlaps3D, layerMask, QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; ++i)
             {
                 Collider overlapped = _overlaps3D[i];
@@ -430,7 +430,7 @@ namespace MultiplayerARPG
             }
             else
             {
-                int hitCount = Physics.OverlapSphereNonAlloc(CacheTransform.position, explodeDistance, _overlaps3D);
+                int hitCount = PhysicUtils.SceneOf(this).OverlapSphere(CacheTransform.position, explodeDistance, _overlaps3D, Physics.AllLayers, QueryTriggerInteraction.UseGlobal);
                 for (int i = 0; i < hitCount; ++i)
                 {
                     FindAndApplyDamage(_overlaps3D[i].gameObject, false, _alreadyHitObjects);

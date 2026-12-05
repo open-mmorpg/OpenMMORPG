@@ -5,6 +5,36 @@ namespace MultiplayerARPG
 {
     public static class PhysicUtils
     {
+        /// <summary>Physics scene of the object, so queries stay inside it when objects live in separate physics scenes.</summary>
+        public static PhysicsScene SceneOf(Component owner)
+        {
+            if (owner == null || !owner.gameObject.scene.IsValid())
+                return Physics.defaultPhysicsScene;
+            return owner.gameObject.scene.GetPhysicsScene();
+        }
+
+        /// <summary>SortedRaycastNonAlloc3D in a given physics scene</summary>
+        public static int SortedRaycastNonAlloc3D(this PhysicsScene scene, Vector3 origin, Vector3 direction, RaycastHit[] hits, float distance, int layerMask, QueryTriggerInteraction queryTriggerInteraction = QueryTriggerInteraction.UseGlobal, bool hitBackfaces = false)
+        {
+            bool prevHitBackfaces = Physics.queriesHitBackfaces;
+            Physics.queriesHitBackfaces = hitBackfaces;
+            int count = scene.Raycast(origin, direction, hits, distance, layerMask, queryTriggerInteraction);
+            Physics.queriesHitBackfaces = prevHitBackfaces;
+            System.Array.Sort(hits, 0, count, new RaycastHitComparer());
+            return count;
+        }
+
+        /// <summary>SortedOverlapSphereNonAlloc in a given physics scene</summary>
+        public static int SortedOverlapSphereNonAlloc(this PhysicsScene scene, Vector3 position, float distance, Collider[] colliders, int layerMask, QueryTriggerInteraction queryTriggerInteraction = QueryTriggerInteraction.UseGlobal, bool hitBackfaces = false)
+        {
+            bool prevHitBackfaces = Physics.queriesHitBackfaces;
+            Physics.queriesHitBackfaces = hitBackfaces;
+            int count = scene.OverlapSphere(position, distance, colliders, layerMask, queryTriggerInteraction);
+            Physics.queriesHitBackfaces = prevHitBackfaces;
+            System.Array.Sort(colliders, 0, count, new ColliderComparer(position));
+            return count;
+        }
+
         /// <summary>
         /// Builds a ContactFilter2D that behaves like the legacy Physics2D.*NonAlloc(layerMask) queries:
         /// filters by layer mask, honours Physics2D.queriesHitTriggers, and does not filter by depth.

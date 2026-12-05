@@ -245,7 +245,7 @@ namespace MultiplayerARPG
             else
             {
                 _alreadyHitObjects.Clear();
-                int hitCount = Physics.OverlapSphereNonAlloc(CacheTransform.position, explodeDistance, _overlaps3D);
+                int hitCount = PhysicUtils.SceneOf(this).OverlapSphere(CacheTransform.position, explodeDistance, _overlaps3D, Physics.AllLayers, QueryTriggerInteraction.UseGlobal);
                 for (int i = 0; i < hitCount; ++i)
                 {
                     FindAndApplyDamage(_overlaps3D[i].gameObject, _alreadyHitObjects);

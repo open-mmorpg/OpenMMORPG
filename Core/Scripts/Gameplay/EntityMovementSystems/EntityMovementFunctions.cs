@@ -258,7 +258,7 @@ namespace MultiplayerARPG
             {
                 Vector3 origin = (s_changePoseRaycastOffsets[i] * radius * (transform.lossyScale.x + transform.lossyScale.z) * 0.5f) + transform.position;
                 RaycastHit[] findGroundRaycastHits = ArrayPool<RaycastHit>.Shared.Rent(FIND_GROUND_HIT_ARRAY_LENGTH);
-                int hitCount = Physics.RaycastNonAlloc(
+                int hitCount = PhysicUtils.SceneOf(transform).Raycast(
                     origin, Vector3.up,
                     findGroundRaycastHits, height * transform.lossyScale.y,
                     layerMask, QueryTriggerInteraction.Ignore);
@@ -295,7 +295,7 @@ namespace MultiplayerARPG
             CalculateCrawlRaycastDegrees(crawlCheckRaycasts, ref crawlRaycastDegrees);
             for (int i = 0; i < crawlCheckRaycasts; ++i)
             {
-                int hitCount = Physics.RaycastNonAlloc(
+                int hitCount = PhysicUtils.SceneOf(transform).Raycast(
                     center, Quaternion.Euler(0f, crawlRaycastDegrees[i], 0f) * transform.forward,
                     findGroundRaycastHits, crawlCheckRadius,
                     GameInstance.Singleton.GetGameEntityGroundDetectionLayerMask(), QueryTriggerInteraction.Ignore);
@@ -330,7 +330,7 @@ namespace MultiplayerARPG
                 float raycastAngle = Vector3.Angle(moveDirection, raycastDirection);
                 if (raycastAngle > 90f)
                     continue;
-                int hitCount = Physics.RaycastNonAlloc(center, raycastDirection, findGroundRaycastHits, crawlCheckRadius, layerMask, QueryTriggerInteraction.Ignore);
+                int hitCount = PhysicUtils.SceneOf(transform).Raycast(center, raycastDirection, findGroundRaycastHits, crawlCheckRadius, layerMask, QueryTriggerInteraction.Ignore);
                 if (hitCount <= 0)
                     continue;
                 for (int j = 0; j < hitCount; ++j)
@@ -363,7 +363,7 @@ namespace MultiplayerARPG
             for (int i = 0; i < s_changePoseRaycastOffsets.Length; ++i)
             {
                 Vector3 origin = (s_changePoseRaycastOffsets[i] * radius * (transform.lossyScale.x + transform.lossyScale.z) * 0.5f) + fromPosition + (Vector3.up * findDistance);
-                int hitCount = Physics.RaycastNonAlloc(
+                int hitCount = PhysicUtils.SceneOf(transform).Raycast(
                     origin, Vector3.down,
                     findGroundRaycastHits, findDistance + 0.5f,
                     layerMask, QueryTriggerInteraction.Ignore);
