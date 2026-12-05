@@ -108,7 +108,20 @@ namespace MultiplayerARPG
 
             // Update remains duration
             if (_buffRemainsDuration <= 0f)
-                _buffRemainsDuration = NoDuration ? 0f : CharacterBuff.buffRemainsDuration;
+                _buffRemainsDuration = NoDuration ? 0f : GetLiveRemainsDuration();
+        }
+
+        private float GetLiveRemainsDuration()
+        {
+            // Data is a copy from when the list was set up; remaining time is only sent every few seconds
+            // and counts down in the live list (CharacterSkillAndBuffComponent), so read that instead
+            if (Character != null)
+            {
+                int index = Character.IndexOfBuff(CharacterBuff.id);
+                if (index >= 0)
+                    return Character.Buffs[index].buffRemainsDuration;
+            }
+            return CharacterBuff.buffRemainsDuration;
         }
 
         protected override void UpdateData()
