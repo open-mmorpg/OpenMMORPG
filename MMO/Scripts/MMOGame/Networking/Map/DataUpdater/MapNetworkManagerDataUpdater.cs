@@ -145,6 +145,15 @@ namespace MultiplayerARPG.MMO
             _buildingUpdateDataDict.TryRemove(id, out _);
         }
 
+        /// <summary>
+        /// Copies a character's pending changes now, because the live character is going away
+        /// </summary>
+        internal void SnapshotPlayerCharacter(string id)
+        {
+            if (!string.IsNullOrEmpty(id) && _playerCharacterUpdateDataDict.TryGetValue(id, out PlayerCharacterUpdateData updateData))
+                updateData.TakeSnapshot();
+        }
+
         internal void PlayerCharacterDataSaved(string id)
         {
             _playerCharacterUpdateDataDict.TryRemove(id, out _);

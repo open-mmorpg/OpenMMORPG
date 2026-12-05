@@ -137,6 +137,13 @@ namespace MultiplayerARPG.MMO
             _entity.onMountChange -= _entity_onMountChange;
             // Register the updater to call for update later
             MapNetworkManagerDataUpdater.PlayerCharacterDataUpdaters.Remove(this);
+            // A queued save copies the character only when it runs; take the copy while the character still exists
+            if (MMOServerInstance.Singleton != null &&
+                MMOServerInstance.Singleton.MapNetworkManager != null &&
+                MMOServerInstance.Singleton.MapNetworkManager.DataUpdater != null)
+            {
+                MMOServerInstance.Singleton.MapNetworkManager.DataUpdater.SnapshotPlayerCharacter(_entity.Id);
+            }
         }
 
         private void _entity_onIsPkOnChange(BaseCharacterEntity target, bool oldVal, bool newVal)
