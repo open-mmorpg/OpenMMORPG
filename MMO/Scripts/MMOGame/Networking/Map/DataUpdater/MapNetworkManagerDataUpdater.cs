@@ -32,6 +32,8 @@ namespace MultiplayerARPG.MMO
         private int maxPlayerCharacterSavesPerProceed = 50;
 
         private bool _updating = false;
+        // Only used while _updating, so one list serves every proceed
+        private readonly List<UniTask<bool>> _saveTasks = new List<UniTask<bool>>();
 
         private float _lastBuildingSaveTime;
         private float _lastPlayerCharacterPositionSaveTime;
@@ -107,7 +109,8 @@ namespace MultiplayerARPG.MMO
                 EnqueuePlayerCharacterPositionSave();
             }
 
-            List<UniTask<bool>> tasks = new List<UniTask<bool>>();
+            List<UniTask<bool>> tasks = _saveTasks;
+            tasks.Clear();
 
             if (currentTime - _lastBuildingSaveProceedTime > buildingSaveProceedInterval)
             {
@@ -131,7 +134,9 @@ namespace MultiplayerARPG.MMO
                 }
             }
 
-            await UniTask.WhenAll(tasks);
+            if (tasks.Count > 0)
+                await UniTask.WhenAll(tasks);
+            tasks.Clear();
             _updating = false;
         }
 
