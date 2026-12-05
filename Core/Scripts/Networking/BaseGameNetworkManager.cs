@@ -600,8 +600,8 @@ namespace MultiplayerARPG
 
         protected virtual void UpdateOnlineCharacters()
         {
-            Dictionary<long, PartyData> updatingPartyMembers = new Dictionary<long, PartyData>();
-            Dictionary<long, GuildData> updatingGuildMembers = new Dictionary<long, GuildData>();
+            _updatingPartyMembers.Clear();
+            _updatingGuildMembers.Clear();
 
             PartyData tempParty;
             GuildData tempGuild;
@@ -615,25 +615,26 @@ namespace MultiplayerARPG
                 if (playerCharacter.PartyId > 0 && ServerPartyHandlers.TryGetParty(playerCharacter.PartyId, out tempParty) && tempParty != null)
                 {
                     tempParty.UpdateMember(playerCharacter);
-                    if (!updatingPartyMembers.ContainsKey(playerCharacter.ConnectionId))
-                        updatingPartyMembers.Add(playerCharacter.ConnectionId, tempParty);
+                    _updatingPartyMembers[playerCharacter.ConnectionId] = tempParty;
                 }
 
                 if (playerCharacter.GuildId > 0 && ServerGuildHandlers.TryGetGuild(playerCharacter.GuildId, out tempGuild) && tempGuild != null)
                 {
                     tempGuild.UpdateMember(playerCharacter);
-                    if (!updatingGuildMembers.ContainsKey(playerCharacter.ConnectionId))
-                        updatingGuildMembers.Add(playerCharacter.ConnectionId, tempGuild);
+                    _updatingGuildMembers[playerCharacter.ConnectionId] = tempGuild;
                 }
             }
 
             // Only members whose data changed are sent; a member who wasn't a recipient last time gets the full list
             _socialMemberSendPass++;
-            SendChangedSocialMembers(updatingPartyMembers, _partyMemberSendStates, false);
+            if (_socialMemberSendPass % PARTY_MEMBER_SEND_EVERY_UPDATES == 0)
+                SendChangedSocialMembers(_updatingPartyMembers, _partyMemberSendStates, false);
             if (_socialMemberSendPass % GUILD_MEMBER_SEND_EVERY_UPDATES == 0)
-                SendChangedSocialMembers(updatingGuildMembers, _guildMemberSendStates, true);
+                SendChangedSocialMembers(_updatingGuildMembers, _guildMemberSendStates, true);
         }
 
+        // Party HP bars are on screen in combat, so party members are sent every 2nd update (2 s)
+        public const int PARTY_MEMBER_SEND_EVERY_UPDATES = 2;
         // Guild lists can be large and aren't on screen in combat, so they are sent every 3rd update (3 s)
         public const int GUILD_MEMBER_SEND_EVERY_UPDATES = 3;
 
@@ -642,12 +643,15 @@ namespace MultiplayerARPG
             public int Pass;
             // Hash of each member's serialized data as last sent
             public readonly Dictionary<string, ulong> SentHashes = new Dictionary<string, ulong>();
+            public readonly List<SocialCharacterData> Members = new List<SocialCharacterData>();
             public readonly List<SocialCharacterData> ChangedMembers = new List<SocialCharacterData>();
             public HashSet<long> Recipients = new HashSet<long>();
             public HashSet<long> NextRecipients = new HashSet<long>();
         }
 
         private int _socialMemberSendPass;
+        private readonly Dictionary<long, PartyData> _updatingPartyMembers = new Dictionary<long, PartyData>();
+        private readonly Dictionary<long, GuildData> _updatingGuildMembers = new Dictionary<long, GuildData>();
         private readonly Dictionary<int, SocialMemberSendState> _partyMemberSendStates = new Dictionary<int, SocialMemberSendState>();
         private readonly Dictionary<int, SocialMemberSendState> _guildMemberSendStates = new Dictionary<int, SocialMemberSendState>();
         private readonly NetDataWriter _socialMemberHashWriter = new NetDataWriter();
@@ -660,7 +664,6 @@ namespace MultiplayerARPG
             foreach (KeyValuePair<long, TGroup> kv in groupsByConnectionId)
             {
                 TGroup group = kv.Value;
-                SocialCharacterData[] members = group.GetMembers();
                 if (!states.TryGetValue(group.id, out SocialMemberSendState state))
                 {
                     state = new SocialMemberSendState();
@@ -670,10 +673,12 @@ namespace MultiplayerARPG
                 {
                     // First recipient in this group this pass: work out which members changed
                     state.Pass = _socialMemberSendPass;
+                    state.Members.Clear();
                     state.ChangedMembers.Clear();
                     state.NextRecipients.Clear();
-                    foreach (SocialCharacterData member in members)
+                    foreach (SocialCharacterData member in group.members.Values)
                     {
+                        state.Members.Add(member);
                         ulong hash = HashSocialMember(member);
                         if (!state.SentHashes.TryGetValue(member.id, out ulong sentHash) || sentHash != hash)
                         {
@@ -691,14 +696,14 @@ namespace MultiplayerARPG
                         state.SentHashes.Remove(memberId);
                 }
                 state.NextRecipients.Add(kv.Key);
-                IList<SocialCharacterData> sending = state.Recipients.Contains(kv.Key) ? state.ChangedMembers : members;
-                for (int i = 0; i < sending.Count; ++i)
-                {
-                    if (isGuild)
-                        ServerGameMessageHandlers.SendUpdateGuildMember(kv.Key, group.id, sending[i]);
-                    else
-                        ServerGameMessageHandlers.SendUpdatePartyMember(kv.Key, group.id, sending[i]);
-                }
+                List<SocialCharacterData> sending = state.Recipients.Contains(kv.Key) ? state.ChangedMembers : state.Members;
+                if (sending.Count == 0)
+                    continue;
+                // One packet per recipient for the whole group
+                if (isGuild)
+                    ServerGameMessageHandlers.SendUpdateGuildMembers(kv.Key, group.id, sending);
+                else
+                    ServerGameMessageHandlers.SendUpdatePartyMembers(kv.Key, group.id, sending);
             }
 
             // Groups without an online member here are forgotten; the rest remember this pass's recipients
@@ -717,7 +722,7 @@ namespace MultiplayerARPG
                 states.Remove(groupId);
         }
 
-        private ulong HashSocialMember(SocialCharacterData member)
+        protected ulong HashSocialMember(SocialCharacterData member)
         {
             // Hash of exactly what goes on the wire: equal hash means the client would get the same data
             _socialMemberHashWriter.Reset();

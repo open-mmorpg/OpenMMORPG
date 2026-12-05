@@ -225,15 +225,61 @@ namespace MultiplayerARPG.MMO
 #endif
         }
 
+        // Unchanged users are still sent this often: other maps count a user online only if seen within 5 s
+        public const float CLUSTER_ONLINE_HEARTBEAT_SECONDS = 3f;
+
+        public static bool ShouldSendClusterOnline(bool wasSent, ulong sentHash, float sentTime, ulong hash, float time)
+        {
+            return !wasSent || sentHash != hash || time - sentTime >= CLUSTER_ONLINE_HEARTBEAT_SECONDS;
+        }
+
 #if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
+        private struct ClusterOnlineSent
+        {
+            public ulong Hash;
+            public float Time;
+            public int Pass;
+        }
+
+        private readonly Dictionary<string, ClusterOnlineSent> _clusterOnlineSentByUserId = new Dictionary<string, ClusterOnlineSent>();
+        private readonly List<string> _clusterOnlineRemovedUserIds = new List<string>();
+        private int _clusterOnlinePass;
+
+        protected override void UpdateOnlineCharacters()
+        {
+            _clusterOnlinePass++;
+            base.UpdateOnlineCharacters();
+            // Forget users not sent this pass (left, or cluster down), so they are sent at once next time
+            _clusterOnlineRemovedUserIds.Clear();
+            foreach (KeyValuePair<string, ClusterOnlineSent> kv in _clusterOnlineSentByUserId)
+            {
+                if (kv.Value.Pass != _clusterOnlinePass)
+                    _clusterOnlineRemovedUserIds.Add(kv.Key);
+            }
+            foreach (string userId in _clusterOnlineRemovedUserIds)
+                _clusterOnlineSentByUserId.Remove(userId);
+        }
+
         protected override void UpdateOnlineCharacter(BasePlayerCharacterEntity playerCharacterEntity)
         {
             // Set user data to map server
             SocialCharacterData userData = SocialCharacterData.Create(playerCharacterEntity);
             _socialCharactersByUserId[userData.userId] = userData;
-            // Add map user to cluster server
+            // Add map user to cluster server, only when changed or the heartbeat is due
             if (ClusterClient.IsNetworkActive)
-                UpdateMapUser(ClusterClient, UpdateUserCharacterMessage.UpdateType.Online, userData);
+            {
+                ulong hash = HashSocialMember(userData);
+                float time = Time.unscaledTime;
+                bool wasSent = _clusterOnlineSentByUserId.TryGetValue(userData.userId, out ClusterOnlineSent sent);
+                if (ShouldSendClusterOnline(wasSent, sent.Hash, sent.Time, hash, time))
+                {
+                    UpdateMapUser(ClusterClient, UpdateUserCharacterMessage.UpdateType.Online, userData);
+                    sent.Hash = hash;
+                    sent.Time = time;
+                }
+                sent.Pass = _clusterOnlinePass;
+                _clusterOnlineSentByUserId[userData.userId] = sent;
+            }
             base.UpdateOnlineCharacter(playerCharacterEntity);
         }
 #endif
@@ -1021,6 +1067,8 @@ namespace MultiplayerARPG.MMO
         {
             if (responseCode != AckResponseCode.Success)
                 return;
+            // Online updates sent before registering may have been dropped: send every user again
+            _clusterOnlineSentByUserId.Clear();
             UpdateMapUsers(ClusterClient, UpdateUserCharacterMessage.UpdateType.Add);
         }
 #endif

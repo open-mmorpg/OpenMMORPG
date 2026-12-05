@@ -21,6 +21,7 @@ namespace MultiplayerARPG
         void SendClearPartyData(long connectionId, int id);
         void SendAddPartyMember(long connectionId, int id, SocialCharacterData member);
         void SendUpdatePartyMember(long connectionId, int id, SocialCharacterData member);
+        void SendUpdatePartyMembers(long connectionId, int id, List<SocialCharacterData> members);
         void SendRemovePartyMember(long connectionId, int id, string characterId);
         void SendNotifyPartyInvitation(long connectionId, PartyInvitationData invitation);
         // Guild
@@ -37,6 +38,7 @@ namespace MultiplayerARPG
         void SendClearGuildData(long connectionId, int id);
         void SendAddGuildMember(long connectionId, int id, SocialCharacterData member);
         void SendUpdateGuildMember(long connectionId, int id, SocialCharacterData member);
+        void SendUpdateGuildMembers(long connectionId, int id, List<SocialCharacterData> members);
         void SendRemoveGuildMember(long connectionId, int id, string characterId);
         void SendSetGuildSkillLevel(long connectionId, int id, int dataId, int level);
         void SendSetGuildGold(long connectionId, int id, int gold);
