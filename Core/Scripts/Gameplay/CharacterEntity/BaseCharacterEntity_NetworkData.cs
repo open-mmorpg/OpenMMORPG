@@ -120,6 +120,9 @@ namespace MultiplayerARPG
         public const int PITCH_SYNC_DEADBAND = 14;
         // tan(0.25 degrees) squared
         public const float LOOK_SYNC_DEADBAND_TAN_SQR = 0.00436f * 0.00436f;
+        // A look change inside the deadband still goes out once none was sent for this long, so the server gets the settled aim
+        public const float LOOK_SYNC_SETTLE_DURATION = 0.25f;
+        private float _lookSyncTime;
 
         public float Pitch
         {
@@ -148,8 +151,10 @@ namespace MultiplayerARPG
                 // Not a rate cap: the server reads this for missile aim (e.g. MissileOriginAligner).
                 Vector3 oldValue = lookPosition.Value;
                 if (oldValue != Vector3.zero &&
-                    (value - oldValue).sqrMagnitude <= (value - EntityTransform.position).sqrMagnitude * LOOK_SYNC_DEADBAND_TAN_SQR)
+                    (value - oldValue).sqrMagnitude <= (value - EntityTransform.position).sqrMagnitude * LOOK_SYNC_DEADBAND_TAN_SQR &&
+                    Time.unscaledTime - _lookSyncTime < LOOK_SYNC_SETTLE_DURATION)
                     return;
+                _lookSyncTime = Time.unscaledTime;
                 lookPosition.Value = value;
             }
         }
