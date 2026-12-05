@@ -564,15 +564,109 @@ namespace MultiplayerARPG
                 }
             }
 
-            foreach (long connectionId in updatingPartyMembers.Keys)
+            // Only members whose data changed are sent; a member who wasn't a recipient last time gets the full list
+            _socialMemberSendPass++;
+            SendChangedSocialMembers(updatingPartyMembers, _partyMemberSendStates, false);
+            if (_socialMemberSendPass % GUILD_MEMBER_SEND_EVERY_UPDATES == 0)
+                SendChangedSocialMembers(updatingGuildMembers, _guildMemberSendStates, true);
+        }
+
+        // Guild lists can be large and aren't on screen in combat, so they are sent every 3rd update (3 s)
+        public const int GUILD_MEMBER_SEND_EVERY_UPDATES = 3;
+
+        private class SocialMemberSendState
+        {
+            public int Pass;
+            // Hash of each member's serialized data as last sent
+            public readonly Dictionary<string, ulong> SentHashes = new Dictionary<string, ulong>();
+            public readonly List<SocialCharacterData> ChangedMembers = new List<SocialCharacterData>();
+            public HashSet<long> Recipients = new HashSet<long>();
+            public HashSet<long> NextRecipients = new HashSet<long>();
+        }
+
+        private int _socialMemberSendPass;
+        private readonly Dictionary<int, SocialMemberSendState> _partyMemberSendStates = new Dictionary<int, SocialMemberSendState>();
+        private readonly Dictionary<int, SocialMemberSendState> _guildMemberSendStates = new Dictionary<int, SocialMemberSendState>();
+        private readonly NetDataWriter _socialMemberHashWriter = new NetDataWriter();
+        private readonly List<string> _socialMemberRemovedIds = new List<string>();
+        private readonly List<int> _socialGroupRemovedIds = new List<int>();
+
+        private void SendChangedSocialMembers<TGroup>(Dictionary<long, TGroup> groupsByConnectionId, Dictionary<int, SocialMemberSendState> states, bool isGuild)
+            where TGroup : SocialGroupData
+        {
+            foreach (KeyValuePair<long, TGroup> kv in groupsByConnectionId)
             {
-                ServerGameMessageHandlers.SendUpdatePartyMembersToOne(connectionId, updatingPartyMembers[connectionId]);
+                TGroup group = kv.Value;
+                SocialCharacterData[] members = group.GetMembers();
+                if (!states.TryGetValue(group.id, out SocialMemberSendState state))
+                {
+                    state = new SocialMemberSendState();
+                    states.Add(group.id, state);
+                }
+                if (state.Pass != _socialMemberSendPass)
+                {
+                    // First recipient in this group this pass: work out which members changed
+                    state.Pass = _socialMemberSendPass;
+                    state.ChangedMembers.Clear();
+                    state.NextRecipients.Clear();
+                    foreach (SocialCharacterData member in members)
+                    {
+                        ulong hash = HashSocialMember(member);
+                        if (!state.SentHashes.TryGetValue(member.id, out ulong sentHash) || sentHash != hash)
+                        {
+                            state.SentHashes[member.id] = hash;
+                            state.ChangedMembers.Add(member);
+                        }
+                    }
+                    _socialMemberRemovedIds.Clear();
+                    foreach (string memberId in state.SentHashes.Keys)
+                    {
+                        if (!group.IsMember(memberId))
+                            _socialMemberRemovedIds.Add(memberId);
+                    }
+                    foreach (string memberId in _socialMemberRemovedIds)
+                        state.SentHashes.Remove(memberId);
+                }
+                state.NextRecipients.Add(kv.Key);
+                IList<SocialCharacterData> sending = state.Recipients.Contains(kv.Key) ? state.ChangedMembers : members;
+                for (int i = 0; i < sending.Count; ++i)
+                {
+                    if (isGuild)
+                        ServerGameMessageHandlers.SendUpdateGuildMember(kv.Key, group.id, sending[i]);
+                    else
+                        ServerGameMessageHandlers.SendUpdatePartyMember(kv.Key, group.id, sending[i]);
+                }
             }
 
-            foreach (long connectionId in updatingGuildMembers.Keys)
+            // Groups without an online member here are forgotten; the rest remember this pass's recipients
+            _socialGroupRemovedIds.Clear();
+            foreach (KeyValuePair<int, SocialMemberSendState> kv in states)
             {
-                ServerGameMessageHandlers.SendUpdateGuildMembersToOne(connectionId, updatingGuildMembers[connectionId]);
+                SocialMemberSendState state = kv.Value;
+                if (state.Pass != _socialMemberSendPass)
+                {
+                    _socialGroupRemovedIds.Add(kv.Key);
+                    continue;
+                }
+                (state.Recipients, state.NextRecipients) = (state.NextRecipients, state.Recipients);
             }
+            foreach (int groupId in _socialGroupRemovedIds)
+                states.Remove(groupId);
+        }
+
+        private ulong HashSocialMember(SocialCharacterData member)
+        {
+            // Hash of exactly what goes on the wire: equal hash means the client would get the same data
+            _socialMemberHashWriter.Reset();
+            member.Serialize(_socialMemberHashWriter);
+            byte[] data = _socialMemberHashWriter.Data;
+            ulong hash = 14695981039346656037UL; // FNV-1a 64
+            for (int i = 0; i < _socialMemberHashWriter.Length; ++i)
+            {
+                hash ^= data[i];
+                hash *= 1099511628211UL;
+            }
+            return hash;
         }
 
         protected virtual void HandleWarpAtClient(MessageHandlerData messageHandler)
