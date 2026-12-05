@@ -180,7 +180,10 @@ namespace MultiplayerARPG
         private float _interpElapsedTime;
 
         // Remote-client snapshot interpolation: render a little behind the newest server state so late packets don't stall the copy
+        // Minimum delay; throttled entities (sent every Nth tick) render one tick behind their measured send gap instead
         private const float REMOTE_INTERP_DELAY_TICKS = 2f;
+        // Gaps longer than this are idle skips or stalls, not the send rate
+        private const float REMOTE_SEND_GAP_MAX = 0.5f;
         // Yaw and movement states ride with the position, so they apply when the drawn position gets there, not on arrival
         private struct RemoteSnapshot
         {
@@ -193,6 +196,7 @@ namespace MultiplayerARPG
         private readonly List<RemoteSnapshot> _remoteSnapshots = new List<RemoteSnapshot>();
         private long _remoteSnapshotBaseTimestamp;
         private float _remoteRenderTime;
+        private float _remoteSendGap;
 
         // Server validate codes
         private float _accumulateDeltaTime = 0f;
@@ -519,9 +523,14 @@ namespace MultiplayerARPG
             if (_remoteSnapshots.Count == 0)
                 _remoteSnapshotBaseTimestamp = peerTimestamp;
             float time = (peerTimestamp - _remoteSnapshotBaseTimestamp) * TIMESTAMP_TO_UNITY_TIME_MULTIPLIER;
-            float delay = REMOTE_INTERP_DELAY_TICKS * Entity.Manager.LogicUpdater.DeltaTimeF;
+            if (_remoteSnapshots.Count > 0)
+            {
+                float gap = time - _remoteSnapshots[_remoteSnapshots.Count - 1].time;
+                if (gap > 0f && gap <= REMOTE_SEND_GAP_MAX)
+                    _remoteSendGap = _remoteSendGap > 0f ? Mathf.Lerp(_remoteSendGap, gap, 0.25f) : gap;
+            }
             if (_remoteSnapshots.Count == 0)
-                _remoteRenderTime = time - delay;
+                _remoteRenderTime = time - RemoteInterpDelay();
             _remoteSnapshots.Add(new RemoteSnapshot
             {
                 time = time,
@@ -530,6 +539,12 @@ namespace MultiplayerARPG
                 movementState = movementState,
                 extraMovementState = extraMovementState,
             });
+        }
+
+        private float RemoteInterpDelay()
+        {
+            float tick = Entity.Manager.LogicUpdater.DeltaTimeF;
+            return Mathf.Max(REMOTE_INTERP_DELAY_TICKS * tick, _remoteSendGap + tick);
         }
 
         private void ClearRemoteSnapshots()
@@ -543,8 +558,7 @@ namespace MultiplayerARPG
             if (count == 0)
                 return;
             float latest = _remoteSnapshots[count - 1].time;
-            float delay = REMOTE_INTERP_DELAY_TICKS * Entity.Manager.LogicUpdater.DeltaTimeF;
-            float error = latest - delay - _remoteRenderTime;
+            float error = latest - RemoteInterpDelay() - _remoteRenderTime;
             // Clock runs at real speed; ease toward the target delay, hard resync only after a long stall
             _remoteRenderTime += deltaTime + (Mathf.Abs(error) > 0.5f ? error : error * Mathf.Min(1f, deltaTime * 2f));
             // Never extrapolate: hold the newest state if the buffer runs dry
