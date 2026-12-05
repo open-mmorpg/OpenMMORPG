@@ -340,9 +340,16 @@ namespace MultiplayerARPG
             Functions.OnControllerColliderHit(hit.point, hit.transform);
         }
 
+        private static readonly Unity.Profiling.ProfilerMarker s_mkEditorSettingsSync = new Unity.Profiling.ProfilerMarker("CCMove.EditorSettingsSync");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkUpdateInterpolate = new Unity.Profiling.ProfilerMarker("CCMove.UpdateInterpolate");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkUpdateMovement = new Unity.Profiling.ProfilerMarker("CCMove.UpdateMovement");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkUpdateRotation = new Unity.Profiling.ProfilerMarker("CCMove.UpdateRotation");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkAfterMovementUpdate = new Unity.Profiling.ProfilerMarker("CCMove.AfterMovementUpdate");
+
         public void ManagedUpdate()
         {
 #if UNITY_EDITOR
+            s_mkEditorSettingsSync.Begin();
             Functions.stoppingDistance = stoppingDistance;
             Functions.movementSecure = movementSecure;
             Functions.jumpHeight = jumpHeight;
@@ -393,14 +400,23 @@ namespace MultiplayerARPG
             Functions.rootMotionGroundedVerticalVelocity = rootMotionGroundedVerticalVelocity;
 
             Functions.snapThreshold = snapThreshold;
+            s_mkEditorSettingsSync.End();
 #endif
             float deltaTime = Time.deltaTime;
             if (!Functions.CanSimulateMovement())
-                Functions.UpdateInterpolate(deltaTime);
+            {
+                using (s_mkUpdateInterpolate.Auto())
+                    Functions.UpdateInterpolate(deltaTime);
+            }
             else
-                Functions.UpdateMovement(deltaTime);
-            Functions.UpdateRotation(deltaTime);
-            Functions.AfterMovementUpdate(deltaTime);
+            {
+                using (s_mkUpdateMovement.Auto())
+                    Functions.UpdateMovement(deltaTime);
+            }
+            using (s_mkUpdateRotation.Auto())
+                Functions.UpdateRotation(deltaTime);
+            using (s_mkAfterMovementUpdate.Auto())
+                Functions.AfterMovementUpdate(deltaTime);
             if (_forceUngroundCountdown > 0f)
                 _forceUngroundCountdown -= deltaTime;
         }

@@ -546,13 +546,25 @@ namespace MultiplayerARPG
             EntityMovement.SetPosition(Vector3.Lerp(a.position, b.position, t));
         }
 
+        private static readonly Unity.Profiling.ProfilerMarker s_mkWaterCheck = new Unity.Profiling.ProfilerMarker("Move3D.WaterCheck");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkLadderCheck = new Unity.Profiling.ProfilerMarker("Move3D.LadderCheck");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGroundCheck = new Unity.Profiling.ProfilerMarker("Move3D.GroundCheck");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkAirborneCheck = new Unity.Profiling.ProfilerMarker("Move3D.AirborneCheck");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkClimbMovement = new Unity.Profiling.ProfilerMarker("Move3D.UpdateClimbMovement");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenericMovement = new Unity.Profiling.ProfilerMarker("Move3D.UpdateGenericMovement");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkSetInputYAngle = new Unity.Profiling.ProfilerMarker("Move3D.SetInputYAngle");
+
         public void UpdateMovement(float deltaTime)
         {
             _moveDirection = Vector3.zero;
-            IsUnderWater = WaterCheck(_waterCollider);
-            IsClimbing = LadderComponent && LadderComponent.ClimbingLadder;
-            IsGrounded = EntityMovement.GroundCheck();
-            IsAirborne = !IsGrounded && !IsUnderWater && !IsClimbing && EntityMovement.AirborneCheck();
+            using (s_mkWaterCheck.Auto())
+                IsUnderWater = WaterCheck(_waterCollider);
+            using (s_mkLadderCheck.Auto())
+                IsClimbing = LadderComponent && LadderComponent.ClimbingLadder;
+            using (s_mkGroundCheck.Auto())
+                IsGrounded = EntityMovement.GroundCheck();
+            using (s_mkAirborneCheck.Auto())
+                IsAirborne = !IsGrounded && !IsUnderWater && !IsClimbing && EntityMovement.AirborneCheck();
 
             // Underwater state, movement state must be setup here to make it able to calculate move speed properly
             if (IsClimbing)
@@ -567,11 +579,18 @@ namespace MultiplayerARPG
             }
 
             if (IsClimbing)
-                UpdateClimbMovement(deltaTime);
+            {
+                using (s_mkClimbMovement.Auto())
+                    UpdateClimbMovement(deltaTime);
+            }
             else
-                UpdateGenericMovement(deltaTime);
+            {
+                using (s_mkGenericMovement.Auto())
+                    UpdateGenericMovement(deltaTime);
+            }
 
-            _currentInput = Entity.SetInputYAngle(_currentInput, EntityTransform.eulerAngles.y);
+            using (s_mkSetInputYAngle.Auto())
+                _currentInput = Entity.SetInputYAngle(_currentInput, EntityTransform.eulerAngles.y);
         }
 
         protected void UpdateClimbMovement(float deltaTime)
@@ -648,11 +667,23 @@ namespace MultiplayerARPG
             EntityMovement.Move(_tempMovementState, _tempExtraMovementState, _previousMovement, deltaTime);
         }
 
+        // Begin/End rather than using blocks keep the sections below unindented; nothing in them is expected to throw
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenSetup = new Unity.Profiling.ProfilerMarker("Move3D.Gen.Setup (paths, input, can-checks)");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenMoveSpeed = new Unity.Profiling.ProfilerMarker("Move3D.Gen.MoveSpeed");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenGravityJump = new Unity.Profiling.ProfilerMarker("Move3D.Gen.GravityJump");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenForces = new Unity.Profiling.ProfilerMarker("Move3D.Gen.Forces");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenHorizontal = new Unity.Profiling.ProfilerMarker("Move3D.Gen.PauseAndHorizontal");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenVertical = new Unity.Profiling.ProfilerMarker("Move3D.Gen.VerticalAndPlatform");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenSnapToGround = new Unity.Profiling.ProfilerMarker("Move3D.Gen.SnapToGround");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenLadder = new Unity.Profiling.ProfilerMarker("Move3D.Gen.LadderEntry");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenMove = new Unity.Profiling.ProfilerMarker("Move3D.Gen.Move");
+
         protected void UpdateGenericMovement(float deltaTime)
         {
             if (IsPreparingToTeleport)
                 return;
 
+            s_mkGenSetup.Begin();
             float tempSqrMagnitude;
             float tempPredictSqrMagnitude;
             Vector3 tempPredictPosition;
@@ -728,11 +759,15 @@ namespace MultiplayerARPG
                 _isDashing = false;
             }
 
+            s_mkGenSetup.End();
+            s_mkGenMoveSpeed.Begin();
             // Prepare movement speed
             _tempExtraMovementState = Entity.ValidateExtraMovementState(_tempMovementState, _tempExtraMovementState);
             float tempEntityMoveSpeed = _applyingJumpForce ? 0f : Entity.GetMoveSpeed(_tempMovementState, _tempExtraMovementState);
             float tempMaxMoveSpeed = tempEntityMoveSpeed;
 
+            s_mkGenMoveSpeed.End();
+            s_mkGenGravityJump.Begin();
             // Calculate vertical velocity by gravity
             if (!IsGrounded && !IsUnderWater)
             {
@@ -792,6 +827,8 @@ namespace MultiplayerARPG
                 }
             }
 
+            s_mkGenGravityJump.End();
+            s_mkGenForces.Begin();
             // Updating horizontal movement (WASD inputs)
             if (!IsAirborne)
                 _velocityBeforeAirborne = Vector3.zero;
@@ -826,6 +863,8 @@ namespace MultiplayerARPG
                 tempMaxMoveSpeed = replaceMovementForceApplier.CurrentSpeed;
             }
 
+            s_mkGenForces.End();
+            s_mkGenHorizontal.Begin();
             // Pause movement updating
             if (IsOwnerClientOrOwnedByServer)
             {
@@ -1015,6 +1054,8 @@ namespace MultiplayerARPG
                 }
             }
 
+            s_mkGenHorizontal.End();
+            s_mkGenVertical.Begin();
             // Move by velocity before jump
             if (IsAirborne && doNotChangeVelocityWhileAirborne)
                 tempMoveVelocity = _velocityBeforeAirborne;
@@ -1083,10 +1124,14 @@ namespace MultiplayerARPG
                     _previousPlatformPosition = _groundedTransform.position;
                 }
             }
+            s_mkGenVertical.End();
+            s_mkGenSnapToGround.Begin();
             // An idle grounded character only gets pressed into the ground it stands on, so skip the snap raycast and CharacterController.Move
             bool skipIdleMove = CanSkipIdleMove(tempMoveVelocity, platformMotion, forceMotion, replaceMovementForceApplier);
             Vector3 snapToGroundMotion = skipIdleMove ? Vector3.zero : EntityMovement.GetSnapToGroundMotion(tempMoveVelocity, platformMotion, forceMotion);
             _previousMovement = ((tempMoveVelocity + platformMotion + forceMotion) * deltaTime) + snapToGroundMotion;
+            s_mkGenSnapToGround.End();
+            s_mkGenLadder.Begin();
             if (Entity.IsOwnerClientOrOwnedByServer && LadderComponent &&
                 LadderComponent.TriggeredLadderEntry && !LadderComponent.ClimbingLadder &&
                 LadderComponent.EnterExitState == EnterExitState.None &&
@@ -1101,12 +1146,14 @@ namespace MultiplayerARPG
                     LadderComponent.CallCmdEnterLadder();
                 }
             }
+            s_mkGenLadder.End();
             if (skipIdleMove)
             {
                 _idleMoveRefreshCountdown -= deltaTime;
                 return;
             }
-            EntityMovement.Move(_tempMovementState, _tempExtraMovementState, _previousMovement, deltaTime);
+            using (s_mkGenMove.Auto())
+                EntityMovement.Move(_tempMovementState, _tempExtraMovementState, _previousMovement, deltaTime);
             _lastMovePosition = EntityTransform.position;
             _idleMoveRefreshCountdown = IDLE_MOVE_REFRESH_INTERVAL;
         }

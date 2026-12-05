@@ -12,6 +12,12 @@ namespace MultiplayerARPG
         private const int InitialResultCapacity = 64;
         protected static readonly ProfilerMarker s_UpdateProfilerMarker = new ProfilerMarker("JobifiedGridSpatialPartitioningAOI - Update");
         protected static readonly ProfilerMarker s_CompleteProfilerMarker = new ProfilerMarker("JobifiedGridSpatialPartitioningAOI - Complete");
+        protected static readonly ProfilerMarker s_JobCompleteProfilerMarker = new ProfilerMarker("AOI.JobComplete");
+        protected static readonly ProfilerMarker s_PlayerResultsProfilerMarker = new ProfilerMarker("AOI.PlayerResults");
+        protected static readonly ProfilerMarker s_ComponentResultsProfilerMarker = new ProfilerMarker("AOI.ComponentResults");
+        protected static readonly ProfilerMarker s_ApplySubscribingsProfilerMarker = new ProfilerMarker("AOI.ApplySubscribings");
+        protected static readonly ProfilerMarker s_StaleCleanupProfilerMarker = new ProfilerMarker("AOI.StaleCleanup");
+        protected static readonly ProfilerMarker s_ApplyOwnerChangesProfilerMarker = new ProfilerMarker("AOI.ApplyOwnerChanges");
 
         public float cellSize = 64f;
         public int maxObjects = 10000;
@@ -288,8 +294,11 @@ namespace MultiplayerARPG
 
                 using (s_CompleteProfilerMarker.Auto())
                 {
-                    _system.Complete();
+                    using (s_JobCompleteProfilerMarker.Auto())
+                        _system.Complete();
 
+                    // Begin/End instead of using blocks to keep the loops below unindented; a throw only skews that frame's samples
+                    s_PlayerResultsProfilerMarker.Begin();
                     NativeList<SpatialObject> queryResult;
                     HashSet<uint> subscribings;
                     LiteNetLibIdentity foundPlayerObject;
@@ -312,7 +321,9 @@ namespace MultiplayerARPG
                             }
                         }
                     }
+                    s_PlayerResultsProfilerMarker.End();
 
+                    s_ComponentResultsProfilerMarker.Begin();
                     foreach (var componentQueryKvp in _queryingComponentSubscribings)
                     {
                         queryResult = componentQueryKvp.Value;
@@ -329,7 +340,9 @@ namespace MultiplayerARPG
                     // Returned only after both loops: if one throws, the lists stay in the
                     // dictionaries and the next pass returns them, never twice
                     ReturnQueryingResultLists();
+                    s_ComponentResultsProfilerMarker.End();
 
+                    s_ApplySubscribingsProfilerMarker.Begin();
                     _activePlayerObjectIds.Clear();
                     var players = Manager.GetPlayers();
                     while (players.MoveNext())
@@ -367,6 +380,9 @@ namespace MultiplayerARPG
                             }
                         }
                     }
+                    s_ApplySubscribingsProfilerMarker.End();
+
+                    s_StaleCleanupProfilerMarker.Begin();
                     _stalePlayerObjectIds.Clear();
                     foreach (uint playerObjectId in _playerSubscribings.Keys)
                     {
@@ -375,10 +391,12 @@ namespace MultiplayerARPG
                     }
                     foreach (uint playerObjectId in _stalePlayerObjectIds)
                         _playerSubscribings.Remove(playerObjectId);
+                    s_StaleCleanupProfilerMarker.End();
                 }
             }
 
-            Manager.Assets.ApplyOwnerChanges();
+            using (s_ApplyOwnerChangesProfilerMarker.Auto())
+                Manager.Assets.ApplyOwnerChanges();
         }
     }
 }
