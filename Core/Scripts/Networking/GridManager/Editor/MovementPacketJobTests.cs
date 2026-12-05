@@ -353,6 +353,48 @@ namespace MultiplayerARPG
             Assert.AreEqual(12 / MonsterFar, CountSends(100f, true), "monster far");
         }
 
+        [Test]
+        public void Job_EntitySwappedOutOfView_ResendsWhenBack()
+        {
+            // Idle entity A leaves view in the same pass entity B enters (visible count unchanged, B reliable so not tracked); A must send at once when it returns
+            const uint a = 100, b = 200;
+            GridData gridData = new GridData(128, CompressionRange.Default);
+            var receiver = new Receiver
+            {
+                position = Vector3.zero,
+                jobModes = new NativeHashMap<uint, byte>(4, Allocator.Persistent),
+                jobSent = new NativeHashMap<uint, MovementSentState>(4, Allocator.Persistent),
+            };
+            try
+            {
+                var data = new Dictionary<uint, MovementData>
+                {
+                    // Far, so A re-enters view at the same compression mode it left with and the stale state would match
+                    [a] = new MovementData { movementState = 1u, worldPosition = new float3(100, 0, 0) },
+                    [b] = new MovementData { movementState = 1u, worldPosition = new float3(3, 0, 0), shouldSendReliably = true },
+                };
+                var noForces = new Dictionary<uint, List<EntityMovementForceApplier>>();
+                uint tick = 1;
+                // Only A's far send ticks that are not its keep-alive tick, so only a forgotten sent state can make A send
+                List<(DeliveryMethod, byte[])> Tick(uint id)
+                {
+                    while ((tick + a) % (uint)Far != 0 || (tick + a) % (uint)KeepAlive == 0)
+                        tick++;
+                    return JobTick(receiver, new List<uint> { id }, data, noForces, new List<Prefix>(), gridData, tick++, 1_000_000 + tick * 50);
+                }
+                int settle = 0;
+                while (Tick(a).Count > 0)
+                    Assert.Less(++settle, 20, "idle A never skipped");
+                Tick(b);
+                Assert.AreEqual(1, Tick(a).Count, "A sent when it comes back into view");
+            }
+            finally
+            {
+                receiver.jobModes.Dispose();
+                receiver.jobSent.Dispose();
+            }
+        }
+
         // One moving entity at a fixed distance from one receiver: how many of 12 ticks send it, after warm-up ticks settle its compression mode
         private static int CountSends(float distance, bool serverOwned)
         {
@@ -536,17 +578,14 @@ namespace MultiplayerARPG
                         sentStates.Remove(movementResult.objectId);
                     }
                 }
-                if (sentStates.Count > results.Length)
+                var stale = new List<uint>();
+                foreach (uint id in sentStates.Keys)
                 {
-                    var stale = new List<uint>();
-                    foreach (uint id in sentStates.Keys)
-                    {
-                        if (!modes.ContainsKey(id))
-                            stale.Add(id);
-                    }
-                    foreach (uint id in stale)
-                        sentStates.Remove(id);
+                    if (!modes.ContainsKey(id))
+                        stale.Add(id);
                 }
+                foreach (uint id in stale)
+                    sentStates.Remove(id);
 
                 if (reliableStateCount > 0)
                 {

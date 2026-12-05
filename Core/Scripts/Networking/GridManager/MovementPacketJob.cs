@@ -115,13 +115,11 @@ namespace MultiplayerARPG
                 AppendState(record.objectId, record.reliably, ref state, ref unreliable, ref unreliableCount, ref reliableCount, countPos, afterCountPos);
             }
 
-            int resultCount = 0;
             for (int i = 0; i < objectIds.Length; ++i)
             {
                 uint objectId = objectIds[i];
                 if (!entityData.TryGetValue(objectId, out MovementData entity))
                     continue;
-                resultCount++;
 
                 // Fewer bits for far entities to save bandwidth, more for near ones so they stay accurate
                 float dx = receivingPlayerPosition.x - entity.worldPosition.x;
@@ -187,14 +185,12 @@ namespace MultiplayerARPG
             }
 
             // Entities that left this receiver's view: forget them so they resend when they come back
-            if (sentStates.Count > resultCount)
+            // (no count guard: a pass that swaps entities in and out keeps the count but still leaves stale entries)
+            NativeArray<uint> keys = sentStates.GetKeyArray(Allocator.Temp);
+            for (int i = 0; i < keys.Length; ++i)
             {
-                NativeArray<uint> keys = sentStates.GetKeyArray(Allocator.Temp);
-                for (int i = 0; i < keys.Length; ++i)
-                {
-                    if (!newModes.ContainsKey(keys[i]))
-                        sentStates.Remove(keys[i]);
-                }
+                if (!newModes.ContainsKey(keys[i]))
+                    sentStates.Remove(keys[i]);
             }
 
             modes.Clear();
