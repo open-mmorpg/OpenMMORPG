@@ -113,6 +113,23 @@ namespace MultiplayerARPG.GameData.Model.Playables
 
         public override void UpdateAnimation(float deltaTime)
         {
+            // A dedicated server has no watcher for the LOD, so throttle to a fixed rate, the skipped time folded into the next evaluate
+            if (Entity != null && !Entity.IsClient)
+            {
+                float rate = GameInstance.Singleton.serverAnimationUpdateRate;
+                if (rate > 0f)
+                {
+                    float interval = 1f / rate;
+                    // Random start phase so entities don't all evaluate on the same frame
+                    if (_serverAnimationTime < 0f)
+                        _serverAnimationTime = Random.Range(0f, interval);
+                    _serverAnimationTime += deltaTime;
+                    if (_serverAnimationTime < interval)
+                        return;
+                    deltaTime = _serverAnimationTime;
+                    _serverAnimationTime = 0f;
+                }
+            }
             if (DisableAnimationLOD || Entity == null)
             {
                 if (!Graph.IsValid())
@@ -127,6 +144,9 @@ namespace MultiplayerARPG.GameData.Model.Playables
             animationLodUpdater.WatcherTransform = GameInstance.PlayingCharacterEntity != null ? GameInstance.PlayingCharacterEntity.GetTransform() : null;
             animationLodUpdater.Update(deltaTime);
         }
+
+        // Server-only animation time not yet evaluated; below 0 until the first update picks a start phase
+        private float _serverAnimationTime = -1f;
 
         public void CreateGraph()
         {
