@@ -11,6 +11,7 @@ namespace MultiplayerARPG
     public static class EntityMovementFunctions
     {
         internal const int FIND_GROUND_HIT_ARRAY_LENGTH = 16;
+        private static readonly List<EntityMovementForceApplier> s_clientReadForces = new List<EntityMovementForceApplier>();
         internal static readonly Vector3[] s_changePoseRaycastOffsets = new Vector3[]
         {
             Vector3.zero,
@@ -178,7 +179,9 @@ namespace MultiplayerARPG
                 uint forceCount = reader.GetPackedUInt();
                 if (forceCount > ushort.MaxValue)
                     throw new System.InvalidOperationException($"Invalid force applier count: {forceCount}");
-                movementForceAppliers = new List<EntityMovementForceApplier>((int)forceCount);
+                // Reused for every read, so callers must copy it before any await (they AddRange it synchronously)
+                movementForceAppliers = s_clientReadForces;
+                movementForceAppliers.Clear();
                 for (uint i = 0; i < forceCount; ++i)
                     movementForceAppliers.Add(reader.GetValue<EntityMovementForceApplier>());
                 return;
