@@ -74,7 +74,6 @@ namespace MultiplayerARPG
         /// </summary>
         public event System.Action<long, string> onUnregisterUser;
         // Private variables
-        protected float _updateOnlineCharactersCountDown;
         protected float _updateTimeOfDayCountDown;
         protected float _serverSceneLoadedTime;
         protected float _clientSceneLoadedTime;
@@ -244,6 +243,10 @@ namespace MultiplayerARPG
         {
             base.OnServerUpdate(updater);
 
+            // Two thirds into the interval: baseline sync is at phase 0 and interest management at 1/3
+            if (updater.IsIntervalTick(updater.LocalTick, UPDATE_ONLINE_CHARACTER_DURATION, 2.0 / 3.0))
+                UpdateOnlineCharacters();
+
             s_mkMoveSendAll.Begin();
             if (DefaultGridManagerComponent.Instance.IsDisabled)
                 SendServerEntityMovementState(ServerTimestamp);
@@ -312,12 +315,6 @@ namespace MultiplayerARPG
             float tempDeltaTime = Time.unscaledDeltaTime;
             if (IsServer)
             {
-                _updateOnlineCharactersCountDown -= tempDeltaTime;
-                if (_updateOnlineCharactersCountDown <= 0f)
-                {
-                    _updateOnlineCharactersCountDown = UPDATE_ONLINE_CHARACTER_DURATION;
-                    UpdateOnlineCharacters();
-                }
                 _updateTimeOfDayCountDown -= tempDeltaTime;
                 if (_updateTimeOfDayCountDown <= 0f)
                 {

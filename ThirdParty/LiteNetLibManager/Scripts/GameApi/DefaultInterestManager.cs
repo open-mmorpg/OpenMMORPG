@@ -8,27 +8,23 @@ namespace LiteNetLibManager
         [Tooltip("Update every ? seconds")]
         public float updateInterval = 1f;
 
-        private float _updateCountDown;
         private readonly HashSet<uint> _subscribings = new HashSet<uint>();
 
         public override void Setup(LiteNetLibGameManager manager)
         {
             base.Setup(manager);
-            _updateCountDown = updateInterval;
         }
 
         public override void UpdateInterestManagementImmediate()
         {
-            _updateCountDown = 0f;
+            ForceNextUpdate();
             UpdateInterestManagement(0f);
         }
 
         public override void UpdateInterestManagement(float deltaTime)
         {
-            _updateCountDown -= deltaTime;
-            if (_updateCountDown > 0)
+            if (!ShouldUpdate(updateInterval))
                 return;
-            _updateCountDown = updateInterval;
             foreach (KeyValuePair<long, LiteNetLibPlayer> playerKvp in Manager.Players)
             {
                 LiteNetLibPlayer player = playerKvp.Value;

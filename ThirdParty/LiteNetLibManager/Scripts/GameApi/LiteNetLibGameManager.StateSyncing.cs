@@ -25,7 +25,6 @@ namespace LiteNetLibManager
         private bool _useSyncWriteCache;
         protected readonly List<PendingRpcData> _pendingRpcs = new List<PendingRpcData>();
         protected int _pendingRpcBytes;
-        protected float _latestServerBaseLineSyncTime = 0f;
 
         protected void QueuePendingRpc(LiteNetLibElementInfo info, NetDataReader reader, double now)
         {
@@ -447,10 +446,8 @@ namespace LiteNetLibManager
         {
             LiteNetLibPlayer tempPlayer;
 
-            float currentTime = Time.unscaledTime;
-            bool syncBaseLine = currentTime - _latestServerBaseLineSyncTime > baseLineSyncInterval;
-            if (syncBaseLine)
-                _latestServerBaseLineSyncTime = currentTime;
+            // Phase 0: interest management and the online-character update use other phases of the same tick clock
+            bool syncBaseLine = LogicUpdater.IsIntervalTick(tick, baseLineSyncInterval, 0.0);
 
             // Drop elements unregistered since the last pass (e.g. despawned identities)
             CompactServerSyncElements();

@@ -26,7 +26,6 @@ namespace MultiplayerARPG
         public Color boundsGizmosColor = Color.green;
 
         private JobifiedGridSpatialPartitioningSystem _system;
-        private float _updateCountDown;
         private Bounds _bounds;
         private Dictionary<uint, HashSet<uint>> _playerSubscribings = new Dictionary<uint, HashSet<uint>>();
         private HashSet<uint> _activePlayerObjectIds = new HashSet<uint>();
@@ -144,7 +143,7 @@ namespace MultiplayerARPG
 
         public override void UpdateInterestManagementImmediate()
         {
-            _updateCountDown = 0f;
+            ForceNextUpdate();
             UpdateInterestManagement(0f);
         }
 
@@ -154,10 +153,8 @@ namespace MultiplayerARPG
                 return;
 
             Manager.Assets.manuallyApplyOwnerChanges = true;
-            _updateCountDown -= deltaTime;
-            if (_updateCountDown > 0)
+            if (!ShouldUpdate(updateInterval))
                 return;
-            _updateCountDown = updateInterval;
 
             // A pass is still waiting for LateUpdate (an immediate update in the same frame).
             // Starting another would overwrite its result lists, and they would never be returned.

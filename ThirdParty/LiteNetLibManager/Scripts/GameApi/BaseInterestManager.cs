@@ -19,6 +19,30 @@ namespace LiteNetLibManager
         public abstract void UpdateInterestManagementImmediate();
         public abstract void UpdateInterestManagement(float deltaTime);
 
+        private bool _updateNow;
+
+        /// <summary>
+        /// Makes the next ShouldUpdate return true, without moving the regular update ticks
+        /// </summary>
+        protected void ForceNextUpdate()
+        {
+            _updateNow = true;
+        }
+
+        /// <summary>
+        /// True on a third of the way through each interval, so it never shares a tick with the baseline sync (phase 0)
+        /// </summary>
+        protected bool ShouldUpdate(float updateInterval)
+        {
+            if (_updateNow)
+            {
+                _updateNow = false;
+                return true;
+            }
+            LogicUpdater updater = Manager != null ? Manager.LogicUpdater : null;
+            return updater == null || updater.IsIntervalTick(updater.LocalTick, updateInterval, 1.0 / 3.0);
+        }
+
         public void NotifyNewObject(LiteNetLibIdentity newObject)
         {
             if (!IsServer)
