@@ -53,6 +53,10 @@ namespace LiteNetLibManager
             while (Transport.ServerReceive(out TransportEventData tempEventData))
             {
                 OnServerReceive(tempEventData);
+                // Handlers read the packet synchronously, so it goes back to LiteNetLib's pool here.
+                // AutoRecycle can't do this: the packet is read after PollEvents returns.
+                if (tempEventData.reader is NetPacketReader packetReader)
+                    packetReader.Recycle();
             }
         }
 

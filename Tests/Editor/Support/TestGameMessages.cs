@@ -45,6 +45,7 @@ namespace OpenMMORPG.Tests
         public void SendClearPartyData(long connectionId, int id) { }
         public void SendAddPartyMember(long connectionId, int id, SocialCharacterData member) { }
         public void SendUpdatePartyMember(long connectionId, int id, SocialCharacterData member) { }
+        public void SendUpdatePartyMembers(long connectionId, int id, List<SocialCharacterData> members) { }
         public void SendRemovePartyMember(long connectionId, int id, string characterId) { }
         public void SendNotifyPartyInvitation(long connectionId, PartyInvitationData invitation) { }
         public void SendSetGuildData(long connectionId, int id, string guildName, string leaderId) { }
@@ -60,6 +61,7 @@ namespace OpenMMORPG.Tests
         public void SendClearGuildData(long connectionId, int id) { }
         public void SendAddGuildMember(long connectionId, int id, SocialCharacterData member) { }
         public void SendUpdateGuildMember(long connectionId, int id, SocialCharacterData member) { }
+        public void SendUpdateGuildMembers(long connectionId, int id, List<SocialCharacterData> members) { }
         public void SendRemoveGuildMember(long connectionId, int id, string characterId) { }
         public void SendSetGuildSkillLevel(long connectionId, int id, int dataId, int level) { }
         public void SendSetGuildGold(long connectionId, int id, int gold) { }

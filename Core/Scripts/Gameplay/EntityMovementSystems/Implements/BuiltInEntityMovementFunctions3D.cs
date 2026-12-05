@@ -179,6 +179,26 @@ namespace MultiplayerARPG
         private Vector3 _endInterpPosition;
         private float _interpElapsedTime;
 
+        // Remote-client snapshot interpolation: render a little behind the newest server state so late packets don't stall the copy
+        // Minimum delay; throttled entities (sent every Nth tick) render one tick behind their measured send gap instead
+        private const float REMOTE_INTERP_DELAY_TICKS = 2f;
+        // Gaps longer than this are idle skips or stalls, not the send rate
+        private const float REMOTE_SEND_GAP_MAX = 0.5f;
+        // Yaw and movement states ride with the position, so they apply when the drawn position gets there, not on arrival
+        private struct RemoteSnapshot
+        {
+            // Double: a float stops being frame-accurate after hours in view
+            public double time;
+            public Vector3 position;
+            public float yAngle;
+            public MovementState movementState;
+            public ExtraMovementState extraMovementState;
+        }
+        private readonly List<RemoteSnapshot> _remoteSnapshots = new List<RemoteSnapshot>();
+        private long _remoteSnapshotBaseTimestamp;
+        private double _remoteRenderTime;
+        private float _remoteSendGap;
+
         // Server validate codes
         private float _accumulateDeltaTime = 0f;
         private float _accumulateDiffHorMoveDist = 0f;
@@ -238,6 +258,7 @@ namespace MultiplayerARPG
             // entity back to where the old client left it and rejected the new client's first syncs as an invalid timestamp.
             _acceptedPositionTimestamp = 0;
             _isServerWaitingTeleportConfirm = false;
+            ClearRemoteSnapshots();
         }
 
         public bool CanSimulateMovement()
@@ -484,6 +505,12 @@ namespace MultiplayerARPG
                 return;
             }
 
+            if (!IsServer && !IsOwnerClient)
+            {
+                UpdateRemoteSnapshotInterpolation(deltaTime);
+                return;
+            }
+
             if (_acceptedPositionTimestamp > 0)
             {
                 _interpElapsedTime += deltaTime;
@@ -492,13 +519,105 @@ namespace MultiplayerARPG
             }
         }
 
+        private void AddRemoteSnapshot(long peerTimestamp, Vector3 position, float yAngle, MovementState movementState, ExtraMovementState extraMovementState)
+        {
+            if (_remoteSnapshots.Count == 0)
+                _remoteSnapshotBaseTimestamp = peerTimestamp;
+            double time = (peerTimestamp - _remoteSnapshotBaseTimestamp) * 0.001;
+            int last = _remoteSnapshots.Count - 1;
+            if (last >= 0)
+            {
+                RemoteSnapshot previous = _remoteSnapshots[last];
+                float gap = (float)(time - previous.time);
+                float sendGap = _remoteSendGap > 0f ? _remoteSendGap : Entity.Manager.LogicUpdater.DeltaTimeF;
+                if (last > 0 && gap > sendGap * 1.5f && previous.position == _remoteSnapshots[last - 1].position)
+                {
+                    // Idle skip: it stood still until one send before this state, so don't spread its first step over the pause
+                    previous.time = time - sendGap;
+                    _remoteSnapshots[last] = previous;
+                    _remoteRenderTime = System.Math.Max(_remoteRenderTime, time - RemoteInterpDelay());
+                }
+                else if (gap > 0f && gap <= REMOTE_SEND_GAP_MAX)
+                    _remoteSendGap = _remoteSendGap > 0f ? Mathf.Lerp(_remoteSendGap, gap, 0.5f) : gap;
+            }
+            if (_remoteSnapshots.Count == 0)
+                _remoteRenderTime = time - RemoteInterpDelay();
+            _remoteSnapshots.Add(new RemoteSnapshot
+            {
+                time = time,
+                position = position,
+                yAngle = yAngle,
+                movementState = movementState,
+                extraMovementState = extraMovementState,
+            });
+        }
+
+        private float RemoteInterpDelay()
+        {
+            float tick = Entity.Manager.LogicUpdater.DeltaTimeF;
+            return Mathf.Max(REMOTE_INTERP_DELAY_TICKS * tick, _remoteSendGap + tick);
+        }
+
+        private void ClearRemoteSnapshots()
+        {
+            _remoteSnapshots.Clear();
+        }
+
+        private void UpdateRemoteSnapshotInterpolation(float deltaTime)
+        {
+            int count = _remoteSnapshots.Count;
+            if (count == 0)
+                return;
+            double latest = _remoteSnapshots[count - 1].time;
+            double error = latest - RemoteInterpDelay() - _remoteRenderTime;
+            // Clock runs at real speed; ease toward the target delay, hard resync only after a long stall
+            _remoteRenderTime += deltaTime + (System.Math.Abs(error) > 0.5 ? error : error * Mathf.Min(1f, deltaTime * 2f));
+            // Never extrapolate: hold the newest state if the buffer runs dry
+            _remoteRenderTime = System.Math.Min(_remoteRenderTime, latest);
+            while (_remoteSnapshots.Count > 2 && _remoteSnapshots[1].time <= _remoteRenderTime)
+                _remoteSnapshots.RemoveAt(0);
+            RemoteSnapshot a = _remoteSnapshots[0];
+            if (_remoteSnapshots.Count == 1)
+            {
+                EntityMovement.SetPosition(a.position);
+                ApplyRemoteSnapshotState(a, a.yAngle);
+                return;
+            }
+            RemoteSnapshot b = _remoteSnapshots[1];
+            float t = b.time > a.time ? Mathf.Clamp01((float)((_remoteRenderTime - a.time) / (b.time - a.time))) : 1f;
+            EntityMovement.SetPosition(Vector3.Lerp(a.position, b.position, t));
+            // States from the nearer snapshot, so a stop switches to idle as the drawn position reaches the stop point
+            ApplyRemoteSnapshotState(t < 0.5f ? a : b, Mathf.LerpAngle(a.yAngle, b.yAngle, t));
+        }
+
+        private void ApplyRemoteSnapshotState(RemoteSnapshot snapshot, float yAngle)
+        {
+            if (snapshot.movementState.Has(MovementState.IsJump) && !MovementState.Has(MovementState.IsJump))
+                Entity.PlayJumpAnimation();
+            MovementState = _tempMovementState = snapshot.movementState;
+            ExtraMovementState = _tempExtraMovementState = snapshot.extraMovementState;
+            TurnImmediately(yAngle);
+        }
+
+        private static readonly Unity.Profiling.ProfilerMarker s_mkWaterCheck = new Unity.Profiling.ProfilerMarker("Move3D.WaterCheck");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkLadderCheck = new Unity.Profiling.ProfilerMarker("Move3D.LadderCheck");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGroundCheck = new Unity.Profiling.ProfilerMarker("Move3D.GroundCheck");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkAirborneCheck = new Unity.Profiling.ProfilerMarker("Move3D.AirborneCheck");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkClimbMovement = new Unity.Profiling.ProfilerMarker("Move3D.UpdateClimbMovement");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenericMovement = new Unity.Profiling.ProfilerMarker("Move3D.UpdateGenericMovement");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkSetInputYAngle = new Unity.Profiling.ProfilerMarker("Move3D.SetInputYAngle");
+
         public void UpdateMovement(float deltaTime)
         {
             _moveDirection = Vector3.zero;
-            IsUnderWater = WaterCheck(_waterCollider);
-            IsClimbing = LadderComponent && LadderComponent.ClimbingLadder;
-            IsGrounded = EntityMovement.GroundCheck();
-            IsAirborne = !IsGrounded && !IsUnderWater && !IsClimbing && EntityMovement.AirborneCheck();
+            using (s_mkWaterCheck.Auto())
+                IsUnderWater = WaterCheck(_waterCollider);
+            using (s_mkLadderCheck.Auto())
+                IsClimbing = LadderComponent && LadderComponent.ClimbingLadder;
+            using (s_mkGroundCheck.Auto())
+                IsGrounded = EntityMovement.GroundCheck();
+            using (s_mkAirborneCheck.Auto())
+                IsAirborne = !IsGrounded && !IsUnderWater && !IsClimbing && EntityMovement.AirborneCheck();
 
             // Underwater state, movement state must be setup here to make it able to calculate move speed properly
             if (IsClimbing)
@@ -513,11 +632,18 @@ namespace MultiplayerARPG
             }
 
             if (IsClimbing)
-                UpdateClimbMovement(deltaTime);
+            {
+                using (s_mkClimbMovement.Auto())
+                    UpdateClimbMovement(deltaTime);
+            }
             else
-                UpdateGenericMovement(deltaTime);
+            {
+                using (s_mkGenericMovement.Auto())
+                    UpdateGenericMovement(deltaTime);
+            }
 
-            _currentInput = Entity.SetInputYAngle(_currentInput, EntityTransform.eulerAngles.y);
+            using (s_mkSetInputYAngle.Auto())
+                _currentInput = Entity.SetInputYAngle(_currentInput, EntityTransform.eulerAngles.y);
         }
 
         protected void UpdateClimbMovement(float deltaTime)
@@ -594,11 +720,23 @@ namespace MultiplayerARPG
             EntityMovement.Move(_tempMovementState, _tempExtraMovementState, _previousMovement, deltaTime);
         }
 
+        // Begin/End rather than using blocks keep the sections below unindented; nothing in them is expected to throw
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenSetup = new Unity.Profiling.ProfilerMarker("Move3D.Gen.Setup (paths, input, can-checks)");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenMoveSpeed = new Unity.Profiling.ProfilerMarker("Move3D.Gen.MoveSpeed");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenGravityJump = new Unity.Profiling.ProfilerMarker("Move3D.Gen.GravityJump");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenForces = new Unity.Profiling.ProfilerMarker("Move3D.Gen.Forces");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenHorizontal = new Unity.Profiling.ProfilerMarker("Move3D.Gen.PauseAndHorizontal");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenVertical = new Unity.Profiling.ProfilerMarker("Move3D.Gen.VerticalAndPlatform");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenSnapToGround = new Unity.Profiling.ProfilerMarker("Move3D.Gen.SnapToGround");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenLadder = new Unity.Profiling.ProfilerMarker("Move3D.Gen.LadderEntry");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkGenMove = new Unity.Profiling.ProfilerMarker("Move3D.Gen.Move");
+
         protected void UpdateGenericMovement(float deltaTime)
         {
             if (IsPreparingToTeleport)
                 return;
 
+            s_mkGenSetup.Begin();
             float tempSqrMagnitude;
             float tempPredictSqrMagnitude;
             Vector3 tempPredictPosition;
@@ -674,11 +812,15 @@ namespace MultiplayerARPG
                 _isDashing = false;
             }
 
+            s_mkGenSetup.End();
+            s_mkGenMoveSpeed.Begin();
             // Prepare movement speed
             _tempExtraMovementState = Entity.ValidateExtraMovementState(_tempMovementState, _tempExtraMovementState);
             float tempEntityMoveSpeed = _applyingJumpForce ? 0f : Entity.GetMoveSpeed(_tempMovementState, _tempExtraMovementState);
             float tempMaxMoveSpeed = tempEntityMoveSpeed;
 
+            s_mkGenMoveSpeed.End();
+            s_mkGenGravityJump.Begin();
             // Calculate vertical velocity by gravity
             if (!IsGrounded && !IsUnderWater)
             {
@@ -738,6 +880,8 @@ namespace MultiplayerARPG
                 }
             }
 
+            s_mkGenGravityJump.End();
+            s_mkGenForces.Begin();
             // Updating horizontal movement (WASD inputs)
             if (!IsAirborne)
                 _velocityBeforeAirborne = Vector3.zero;
@@ -772,6 +916,8 @@ namespace MultiplayerARPG
                 tempMaxMoveSpeed = replaceMovementForceApplier.CurrentSpeed;
             }
 
+            s_mkGenForces.End();
+            s_mkGenHorizontal.Begin();
             // Pause movement updating
             if (IsOwnerClientOrOwnedByServer)
             {
@@ -961,6 +1107,8 @@ namespace MultiplayerARPG
                 }
             }
 
+            s_mkGenHorizontal.End();
+            s_mkGenVertical.Begin();
             // Move by velocity before jump
             if (IsAirborne && doNotChangeVelocityWhileAirborne)
                 tempMoveVelocity = _velocityBeforeAirborne;
@@ -1029,8 +1177,14 @@ namespace MultiplayerARPG
                     _previousPlatformPosition = _groundedTransform.position;
                 }
             }
-            Vector3 snapToGroundMotion = EntityMovement.GetSnapToGroundMotion(tempMoveVelocity, platformMotion, forceMotion);
+            s_mkGenVertical.End();
+            s_mkGenSnapToGround.Begin();
+            // An idle grounded character only gets pressed into the ground it stands on, so skip the snap raycast and CharacterController.Move
+            bool skipIdleMove = CanSkipIdleMove(tempMoveVelocity, platformMotion, forceMotion, replaceMovementForceApplier);
+            Vector3 snapToGroundMotion = skipIdleMove ? Vector3.zero : EntityMovement.GetSnapToGroundMotion(tempMoveVelocity, platformMotion, forceMotion);
             _previousMovement = ((tempMoveVelocity + platformMotion + forceMotion) * deltaTime) + snapToGroundMotion;
+            s_mkGenSnapToGround.End();
+            s_mkGenLadder.Begin();
             if (Entity.IsOwnerClientOrOwnedByServer && LadderComponent &&
                 LadderComponent.TriggeredLadderEntry && !LadderComponent.ClimbingLadder &&
                 LadderComponent.EnterExitState == EnterExitState.None &&
@@ -1045,7 +1199,36 @@ namespace MultiplayerARPG
                     LadderComponent.CallCmdEnterLadder();
                 }
             }
-            EntityMovement.Move(_tempMovementState, _tempExtraMovementState, _previousMovement, deltaTime);
+            s_mkGenLadder.End();
+            if (skipIdleMove)
+            {
+                _idleMoveRefreshCountdown -= deltaTime;
+                return;
+            }
+            using (s_mkGenMove.Auto())
+                EntityMovement.Move(_tempMovementState, _tempExtraMovementState, _previousMovement, deltaTime);
+            _lastMovePosition = EntityTransform.position;
+            _idleMoveRefreshCountdown = IDLE_MOVE_REFRESH_INTERVAL;
+        }
+
+        // Re-run Move this often even while idle, so a character notices ground that disappeared under it
+        private const float IDLE_MOVE_REFRESH_INTERVAL = 0.5f;
+        private Vector3 _lastMovePosition = new Vector3(float.NaN, float.NaN, float.NaN);
+        private float _idleMoveRefreshCountdown;
+
+        private bool CanSkipIdleMove(Vector3 moveVelocity, Vector3 platformMotion, Vector3 forceMotion, EntityMovementForceApplier replaceMovementForceApplier)
+        {
+            return IsServer &&
+                _idleMoveRefreshCountdown > 0f &&
+                IsGrounded && !IsAirborne && !IsUnderWater && !IsClimbing &&
+                !_isJumping && !_acceptedJump && !_applyingJumpForce &&
+                replaceMovementForceApplier == null && _movementForceAppliers.Count == 0 &&
+                _moveDirection.sqrMagnitude <= 0f &&
+                moveVelocity.x == 0f && moveVelocity.z == 0f &&
+                _verticalVelocity == groundedVerticalVelocity &&
+                platformMotion.sqrMagnitude <= 0f && forceMotion.sqrMagnitude <= 0f &&
+                // Exact compare: anything else that moved the transform (teleport, root motion, a script) needs a real Move
+                EntityTransform.position.Equals(_lastMovePosition);
         }
 
         public void UpdateRotation(float deltaTime)
@@ -1448,7 +1631,9 @@ namespace MultiplayerARPG
                 // Prepare time
                 long deltaTime = _acceptedPositionTimestamp > 0 ? (peerTimestamp - _acceptedPositionTimestamp) : 0;
                 float unityDeltaTime = (float)(deltaTime * TIMESTAMP_TO_UNITY_TIME_MULTIPLIER);
-                if (Vector3.Distance(position, EntityTransform.position) >= snapThreshold)
+                // A remote entity is drawn behind the newest state on purpose: measure from the newest buffered state instead
+                Vector3 snapFrom = !IsOwnerClient && _remoteSnapshots.Count > 0 ? _remoteSnapshots[_remoteSnapshots.Count - 1].position : EntityTransform.position;
+                if (Vector3.Distance(position, snapFrom) >= snapThreshold)
                 {
                     // Snap character to the position if character is too far from the position
                     if (movementSecure == MovementSecure.ServerAuthoritative || !IsOwnerClient)
@@ -1460,19 +1645,23 @@ namespace MultiplayerARPG
                     ExtraMovementState = _tempExtraMovementState = extraMovementState;
                     _startInterpPosition = position;
                     _endInterpPosition = position;
+                    ClearRemoteSnapshots();
+                    if (!IsOwnerClient)
+                        AddRemoteSnapshot(peerTimestamp, position, yAngle, movementState, extraMovementState);
                 }
                 else if (!IsOwnerClient)
                 {
-                    RemoteTurnSimulation(true, yAngle, unityDeltaTime);
+                    // Yaw and movement states are applied by UpdateRemoteSnapshotInterpolation, in step with the drawn position
                     _simulatingKeyMovement = true;
                     if (Vector3.Distance(position.GetXZ(), EntityTransform.position.GetXZ()) > MIN_DISTANCE_TO_SIMULATE_MOVEMENT)
                         SetMovePaths(position, false);
                     else
                         NavPaths = null;
-                    MovementState = _tempMovementState = movementState;
-                    ExtraMovementState = _tempExtraMovementState = extraMovementState;
                     _startInterpPosition = EntityTransform.position;
                     _endInterpPosition = position;
+                    AddRemoteSnapshot(peerTimestamp, position, yAngle, movementState, extraMovementState);
+                    // The jump and the dash turn apply with the snapshot, not on arrival
+                    movementState &= ~(MovementState.IsJump | MovementState.IsDash);
                 }
                 _acceptedPositionTimestamp = peerTimestamp;
                 _interpElapsedTime = 0f;
@@ -1696,6 +1885,7 @@ namespace MultiplayerARPG
             _startInterpPosition = position;
             _endInterpPosition = position;
             _interpElapsedTime = 0f;
+            ClearRemoteSnapshots();
         }
 
         public bool CanPredictMovement()

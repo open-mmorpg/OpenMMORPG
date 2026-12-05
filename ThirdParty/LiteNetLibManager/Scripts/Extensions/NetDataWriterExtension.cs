@@ -23,8 +23,8 @@ namespace LiteNetLib.Utils
         {
             if (type.IsEnum)
             {
+                // A boxed enum unboxes straight to its underlying type in the registered writers' casts, so no Convert.ChangeType (it boxed again per call)
                 type = type.GetEnumUnderlyingType();
-                value = Convert.ChangeType(value, type);
             }
 
             if (WriterRegistry.TryGetWriter(type, out Action<NetDataWriter, object> writeFunc))

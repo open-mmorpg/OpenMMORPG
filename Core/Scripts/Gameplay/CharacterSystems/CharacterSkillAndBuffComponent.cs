@@ -8,9 +8,16 @@ namespace MultiplayerARPG
     public class CharacterSkillAndBuffComponent : BaseGameEntityComponent<BaseCharacterEntity>, IManagedUpdate
     {
         public const float SKILL_BUFF_UPDATE_DURATION = 1f;
+        // Remaining durations count down locally on server and clients; only every Nth update is sent
+        // (and flagged for saving). Removals are still sent at once. Logout / map change saves everything.
+        public const int SKILL_BUFF_SYNC_EVERY_UPDATES = 10;
         public const string KEY_VEHICLE_BUFF = "<VEHICLE_BUFF>";
+        // The client's 1 s countdown phase isn't the server's and can run up to 1 s ahead: it stops here, above 0, so a buff
+        // (UI filters <= 0) or cooldown only ends when the server removes it
+        private const float CLIENT_COUNTDOWN_FLOOR = 0.001f;
 
         private float _updatingTime;
+        private int _updatesSinceDurationSync;
         private float _deltaTime;
         private Dictionary<string, CharacterRecoveryData> _recoveryBuffs;
 
@@ -32,7 +39,10 @@ namespace MultiplayerARPG
         public void ManagedUpdate()
         {
             if (!Entity.IsServer)
+            {
+                UpdateClientCountdowns();
                 return;
+            }
 
             _deltaTime = Time.unscaledDeltaTime;
             _updatingTime += _deltaTime;
@@ -42,6 +52,11 @@ namespace MultiplayerARPG
 
             if (_updatingTime >= SKILL_BUFF_UPDATE_DURATION)
             {
+                bool syncDurations = ++_updatesSinceDurationSync >= SKILL_BUFF_SYNC_EVERY_UPDATES;
+                if (syncDurations)
+                    _updatesSinceDurationSync = 0;
+                SyncListCharacterBuff buffList = Entity.Buffs as SyncListCharacterBuff;
+                SyncListCharacterSkillUsage skillUsageList = Entity.SkillUsages as SyncListCharacterSkillUsage;
                 float tempDuration;
                 CalculatedBuff tempCalculatedBuff;
                 CharacterRecoveryData tempRecoveryData;
@@ -131,7 +146,10 @@ namespace MultiplayerARPG
                         else
                         {
                             buff.Update(_updatingTime);
-                            Entity.Buffs[i] = buff;
+                            if (syncDurations || buffList == null)
+                                Entity.Buffs[i] = buff;
+                            else
+                                buffList.SetWithoutSync(i, buff);
                             tempDuration = tempCalculatedBuff.GetDuration();
                             // If duration is 0, damages / recoveries will applied immediately, so don't apply it here
                             if (tempDuration > 0f)
@@ -173,12 +191,51 @@ namespace MultiplayerARPG
                         else
                         {
                             skillUsage.Update(_updatingTime);
-                            Entity.SkillUsages[i] = skillUsage;
+                            if (syncDurations || skillUsageList == null)
+                                Entity.SkillUsages[i] = skillUsage;
+                            else
+                                skillUsageList.SetWithoutSync(i, skillUsage);
                         }
                     }
                 }
                 _updatingTime = 0;
             }
+        }
+
+        /// <summary>
+        /// Mirrors the server's countdown on clients, which only get the remaining durations every
+        /// SKILL_BUFF_SYNC_EVERY_UPDATES updates. Removal is left to the server.
+        /// </summary>
+        private void UpdateClientCountdowns()
+        {
+            _updatingTime += Time.unscaledDeltaTime;
+            if (Entity.IsDead() || _updatingTime < SKILL_BUFF_UPDATE_DURATION)
+                return;
+            if (Entity.Buffs is SyncListCharacterBuff buffList)
+            {
+                for (int i = 0; i < buffList.Count; ++i)
+                {
+                    CharacterBuff buff = buffList[i];
+                    if (buff.buffRemainsDuration <= CLIENT_COUNTDOWN_FLOOR)
+                        continue;
+                    buff.Update(_updatingTime);
+                    buff.buffRemainsDuration = Mathf.Max(buff.buffRemainsDuration, CLIENT_COUNTDOWN_FLOOR);
+                    buffList.SetWithoutSync(i, buff);
+                }
+            }
+            if (Entity.SkillUsages is SyncListCharacterSkillUsage skillUsageList)
+            {
+                for (int i = 0; i < skillUsageList.Count; ++i)
+                {
+                    CharacterSkillUsage skillUsage = skillUsageList[i];
+                    if (skillUsage.coolDownRemainsDuration <= CLIENT_COUNTDOWN_FLOOR)
+                        continue;
+                    skillUsage.Update(_updatingTime);
+                    skillUsage.coolDownRemainsDuration = Mathf.Max(skillUsage.coolDownRemainsDuration, CLIENT_COUNTDOWN_FLOOR);
+                    skillUsageList.SetWithoutSync(i, skillUsage);
+                }
+            }
+            _updatingTime = 0;
         }
 
         public void OnAttack()

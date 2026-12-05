@@ -64,7 +64,11 @@ namespace MultiplayerARPG
             writer.Put(movementResult.extraMovementState);
             writer.PutQuantizedPosition(movementResult.position);
             writer.Put(movementResult.compressedYAngle);
-            writer.PutList(forceAppliers);
+            // Packed count (1 byte when empty) instead of PutList's 4-byte int; mirrored in the reader
+            int forceCount = forceAppliers == null ? 0 : forceAppliers.Count;
+            writer.PutPackedUInt((uint)forceCount);
+            for (int i = 0; i < forceCount; ++i)
+                writer.PutValue(forceAppliers[i]);
 
             return true;
         }

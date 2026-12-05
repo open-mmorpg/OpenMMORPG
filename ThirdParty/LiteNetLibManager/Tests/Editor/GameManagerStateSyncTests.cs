@@ -177,6 +177,47 @@ namespace LiteNetLibManager.Tests
         }
 
         [Test]
+        public void ServerSyncElementRegistration_KeepsOneEntryAndCompactsUnregistered()
+        {
+            var gameObject = new GameObject("sync element registration test");
+            try
+            {
+                var manager = gameObject.AddComponent<GameManagerHarness>();
+                manager.InitializeForTest();
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var list = (List<LiteNetLibSyncElement>)typeof(LiteNetLibGameManager)
+                    .GetField("_updatingServerSyncElements", flags).GetValue(manager);
+                MethodInfo register = typeof(LiteNetLibGameManager).GetMethod("RegisterServerSyncElement", flags);
+                MethodInfo unregister = typeof(LiteNetLibGameManager).GetMethod("UnregisterServerSyncElement", flags);
+                MethodInfo compact = typeof(LiteNetLibGameManager).GetMethod("CompactServerSyncElements", flags);
+                var kept = new LiteNetLibSyncField<int>();
+                var dropped = new LiteNetLibSyncField<int>();
+
+                register.Invoke(manager, new object[] { kept });
+                register.Invoke(manager, new object[] { kept });
+                register.Invoke(manager, new object[] { dropped });
+                // Unregister then register again before compaction must not add a second entry
+                unregister.Invoke(manager, new object[] { kept });
+                register.Invoke(manager, new object[] { kept });
+                unregister.Invoke(manager, new object[] { dropped });
+                Assert.AreEqual(2, list.Count);
+
+                compact.Invoke(manager, null);
+                Assert.AreEqual(1, list.Count);
+                Assert.AreSame(kept, list[0]);
+
+                // A compacted-out element can register again
+                register.Invoke(manager, new object[] { dropped });
+                Assert.AreEqual(2, list.Count);
+                Assert.AreSame(dropped, list[1]);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
         public void ServerBaseline_WritesOnlyNonEmptyStatesAndResetsThem()
         {
             var gameObject = new GameObject("baseline writer test");

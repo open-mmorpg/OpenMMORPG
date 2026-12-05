@@ -38,6 +38,10 @@
                 case UpdateSocialMemberMessage.UpdateType.Clear:
                     ClearMembers();
                     break;
+                case UpdateSocialMemberMessage.UpdateType.UpdateMany:
+                    foreach (SocialCharacterData character in message.characters)
+                        UpdateMember(character);
+                    break;
             }
             return true;
         }

@@ -33,6 +33,7 @@ namespace MultiplayerARPG
         /// single node this is a minute of looking.
         /// </summary>
         private const int MissesBeforeReport = 12;
+        private static readonly Collider[] s_checkSphereHits = new Collider[1];
 
         // Set while the kit places a node, so its own call for a position is answered with
         // the spot already found to be free.
@@ -102,7 +103,7 @@ namespace MultiplayerARPG
             for (int i = 0; i < count; ++i)
             {
                 int index = (start + i) % count;
-                if (Physics.CheckSphere(GetRandomPosition3D(index), radius, layers))
+                if (PhysicUtils.SceneOf(this).OverlapSphere(GetRandomPosition3D(index), radius, s_checkSphereHits, layers, QueryTriggerInteraction.UseGlobal) > 0)
                     continue;
                 if (!random)
                 {

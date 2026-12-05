@@ -157,6 +157,97 @@ namespace OpenMMORPG.Tests
             Assert.That(_db.WasCalled(nameof(IDatabaseClient.UpdateCharacterAsync)));
             Assert.That(Despawning(), Is.Empty);
         }
+
+        [Test]
+        public void AChangeMadeWhileACharacterIsSavingIsSavedNextTime()
+        {
+            MapNetworkManagerDataUpdater updater = _map.DataUpdater;
+            PlayerCharacterData data = new PlayerCharacterData() { Id = "character-2" };
+            updater.EnqueuePlayerCharacterSave(TransactionUpdateCharacterState.Character, data);
+            IDictionary queued = TestReflection.GetField<IDictionary>(updater, "_playerCharacterUpdateDataDict");
+            PlayerCharacterUpdateData updateData = (PlayerCharacterUpdateData)queued[data.Id];
+            // The character's items change while its earlier state is being written
+            _db.On<UpdateCharacterReq, CharacterResp>(nameof(IDatabaseClient.UpdateCharacterAsync), request =>
+            {
+                updater.EnqueuePlayerCharacterSave(TransactionUpdateCharacterState.Items, data);
+                return new CharacterResp();
+            });
+
+            Assert.That(TestAsync.Wait(updateData.ProceedSave(updater)), Is.True);
+
+            Assert.That(queued.Contains(data.Id), "the newer change is still waiting to be saved");
+
+            // The next proceed writes it
+            TransactionUpdateCharacterState savedState = TransactionUpdateCharacterState.None;
+            _db.On<UpdateCharacterReq, CharacterResp>(nameof(IDatabaseClient.UpdateCharacterAsync), request =>
+            {
+                savedState = request.State;
+                return new CharacterResp();
+            });
+            Assert.That(TestAsync.Wait(updateData.ProceedSave(updater)), Is.True);
+            Assert.That(savedState.Has(TransactionUpdateCharacterState.Items));
+            Assert.That(queued.Contains(data.Id), Is.False);
+        }
+
+        [Test]
+        public void AQueuedSaveCopiesTheCharacterOnlyWhenItRuns()
+        {
+            MapNetworkManagerDataUpdater updater = _map.DataUpdater;
+            PlayerCharacterData data = new PlayerCharacterData() { Id = "character-2", Level = 1 };
+            updater.EnqueuePlayerCharacterSave(TransactionUpdateCharacterState.Character, data);
+            updater.EnqueuePlayerCharacterSave(TransactionUpdateCharacterState.Character, data);
+            IDictionary queued = TestReflection.GetField<IDictionary>(updater, "_playerCharacterUpdateDataDict");
+            PlayerCharacterUpdateData updateData = (PlayerCharacterUpdateData)queued[data.Id];
+            Assert.That(updateData._playerCharacterData, Is.Null, "changes do not copy the character");
+
+            data.Level = 5;
+            int savedLevel = 0;
+            _db.On<UpdateCharacterReq, CharacterResp>(nameof(IDatabaseClient.UpdateCharacterAsync), request =>
+            {
+                savedLevel = request.CharacterData.Level;
+                return new CharacterResp();
+            });
+            Assert.That(TestAsync.Wait(updateData.ProceedSave(updater)), Is.True);
+
+            Assert.That(savedLevel, Is.EqualTo(5), "the save writes the character as it is when the save runs");
+        }
+
+        [Test]
+        public void ACharacterDestroyedBeforeItsQueuedSaveRunsIsStillSaved()
+        {
+            MapNetworkManagerDataUpdater updater = _map.DataUpdater;
+            PlayerCharacterData data = new PlayerCharacterData() { Id = "character-2", Level = 3 };
+            updater.EnqueuePlayerCharacterSave(TransactionUpdateCharacterState.Character, data);
+            IDictionary queued = TestReflection.GetField<IDictionary>(updater, "_playerCharacterUpdateDataDict");
+            PlayerCharacterUpdateData updateData = (PlayerCharacterUpdateData)queued[data.Id];
+
+            TestReflection.Invoke(updater, "SnapshotPlayerCharacter", data.Id);
+            data.Level = 9;
+            int savedLevel = 0;
+            _db.On<UpdateCharacterReq, CharacterResp>(nameof(IDatabaseClient.UpdateCharacterAsync), request =>
+            {
+                savedLevel = request.CharacterData.Level;
+                return new CharacterResp();
+            });
+            Assert.That(TestAsync.Wait(updateData.ProceedSave(updater)), Is.True);
+
+            Assert.That(savedLevel, Is.EqualTo(3), "the copy taken when the character went away is saved");
+        }
+
+        [Test]
+        public void ACharacterSavedWithNoChangeDuringTheSaveIsNoLongerQueued()
+        {
+            MapNetworkManagerDataUpdater updater = _map.DataUpdater;
+            PlayerCharacterData data = new PlayerCharacterData() { Id = "character-2" };
+            updater.EnqueuePlayerCharacterSave(TransactionUpdateCharacterState.Character, data);
+            IDictionary queued = TestReflection.GetField<IDictionary>(updater, "_playerCharacterUpdateDataDict");
+            PlayerCharacterUpdateData updateData = (PlayerCharacterUpdateData)queued[data.Id];
+            _db.On<UpdateCharacterReq, CharacterResp>(nameof(IDatabaseClient.UpdateCharacterAsync), request => new CharacterResp());
+
+            Assert.That(TestAsync.Wait(updateData.ProceedSave(updater)), Is.True);
+
+            Assert.That(queued.Contains(data.Id), Is.False);
+        }
     }
 }
 #endif

@@ -76,23 +76,17 @@ namespace LiteNetLibManager
                         }
                         break;
                     case RPCReceivers.All:
-                        // Send to all connections
-                        foreach (long connectionId in manager.GetConnectionIds())
+                        // Send to subscribers and the owner only (not every connection), serializing once
+                        bool packetWritten = false;
+                        foreach (long connectionId in Identity.Subscribers)
+                            SendCallToConnection(manager, server, connectionId, dataChannel, deliveryMethod, ref packetWritten);
+                        if (!Identity.HasSubscriber(Identity.ConnectionId))
+                            SendCallToConnection(manager, server, Identity.ConnectionId, dataChannel, deliveryMethod, ref packetWritten);
+                        if (manager.ContainsConnectionId(manager.ClientConnectionId))
                         {
-                            if (manager.ClientConnectionId == connectionId)
-                            {
-                                // This is host's networking oject, so hook callback immediately
-                                // Don't have to send message to the client, because it is currently run as both server and client
-                                HookCallback();
-                            }
-                            else if (Identity.HasSubscriberOrIsOwning(connectionId))
-                            {
-                                // Prepare packet
-                                TransportHandler.WritePacket(s_ServerWriter, GameMsgTypes.RPC);
-                                SerializeForSend(s_ServerWriter);
-                                // Send message to subscribing clients
-                                server.SendMessage(connectionId, dataChannel, deliveryMethod, s_ServerWriter);
-                            }
+                            // This is host's networking oject, so hook callback immediately
+                            // Don't have to send message to the client, because it is currently run as both server and client
+                            HookCallback();
                         }
                         if (!manager.IsClientConnected)
                         {
@@ -117,6 +111,21 @@ namespace LiteNetLibManager
                 // Then the server will hook callback or forward message to other clients
                 client.SendMessage(dataChannel, deliveryMethod, s_ClientWriter);
             }
+        }
+
+        private void SendCallToConnection(LiteNetLibGameManager manager, LiteNetLibServer server, long connectionId,
+            byte dataChannel, DeliveryMethod deliveryMethod, ref bool packetWritten)
+        {
+            // Host's own connection is handled by HookCallback; skip ids that are no longer connected
+            if (connectionId == manager.ClientConnectionId || !manager.ContainsConnectionId(connectionId))
+                return;
+            if (!packetWritten)
+            {
+                TransportHandler.WritePacket(s_ServerWriter, GameMsgTypes.RPC);
+                SerializeForSend(s_ServerWriter);
+                packetWritten = true;
+            }
+            server.SendMessage(connectionId, dataChannel, deliveryMethod, s_ServerWriter);
         }
 
         internal void SetParameters(params object[] parameterValues)

@@ -116,6 +116,14 @@ namespace MultiplayerARPG
                 SelectableWeaponSets[EquipWeaponSet] = value;
             }
         }
+        // 10000 pitch units per 360 degrees, so 14 is about 0.5 degrees
+        public const int PITCH_SYNC_DEADBAND = 14;
+        // tan(0.25 degrees) squared
+        public const float LOOK_SYNC_DEADBAND_TAN_SQR = 0.00436f * 0.00436f;
+        // A look change inside the deadband still goes out once none was sent for this long, so the server gets the settled aim
+        public const float LOOK_SYNC_SETTLE_DURATION = 0.25f;
+        private float _lookSyncTime;
+
         public float Pitch
         {
             get
@@ -124,7 +132,11 @@ namespace MultiplayerARPG
             }
             set
             {
-                pitch.Value = (ushort)(value / 360f * 10000);
+                ushort newPitch = (ushort)(value / 360f * 10000);
+                // Pitch only drives IK: changes under ~0.5 degrees are not worth sending every tick
+                if (Mathf.Abs(newPitch - pitch.Value) < PITCH_SYNC_DEADBAND)
+                    return;
+                pitch.Value = newPitch;
             }
         }
         public Vector3 LookPosition
@@ -135,6 +147,14 @@ namespace MultiplayerARPG
             }
             set
             {
+                // Skip changes under ~0.25 degrees seen from the character, so a still camera stops sending.
+                // Not a rate cap: the server reads this for missile aim (e.g. MissileOriginAligner).
+                Vector3 oldValue = lookPosition.Value;
+                if (oldValue != Vector3.zero &&
+                    (value - oldValue).sqrMagnitude <= (value - EntityTransform.position).sqrMagnitude * LOOK_SYNC_DEADBAND_TAN_SQR &&
+                    Time.unscaledTime - _lookSyncTime < LOOK_SYNC_SETTLE_DURATION)
+                    return;
+                _lookSyncTime = Time.unscaledTime;
                 lookPosition.Value = value;
             }
         }

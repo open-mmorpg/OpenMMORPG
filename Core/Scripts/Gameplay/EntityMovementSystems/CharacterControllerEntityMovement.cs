@@ -16,6 +16,7 @@ namespace MultiplayerARPG
         /// Add some distant to avoid character falling under ground
         /// </summary>
         private const float ABOVE_GROUND_OFFSETS = 0.25f;
+        private static readonly Collider[] s_checkSphereHits = new Collider[1];
 
         [Header("Movement AI")]
         [Range(0.01f, 1f)]
@@ -293,12 +294,14 @@ namespace MultiplayerARPG
         {
             Functions.OnSetOwnerClient(isOwnerClient);
             CacheCharacterController.enabled = Functions.CanSimulateMovement();
+            onControllerReenabled?.Invoke(this);
         }
 
         private void OnEnable()
         {
             Functions.ComponentEnabled();
             CacheCharacterController.enabled = Functions.CanSimulateMovement();
+            onControllerReenabled?.Invoke(this);
             UpdateManager.Register(this);
         }
 
@@ -338,9 +341,16 @@ namespace MultiplayerARPG
             Functions.OnControllerColliderHit(hit.point, hit.transform);
         }
 
+        private static readonly Unity.Profiling.ProfilerMarker s_mkEditorSettingsSync = new Unity.Profiling.ProfilerMarker("CCMove.EditorSettingsSync");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkUpdateInterpolate = new Unity.Profiling.ProfilerMarker("CCMove.UpdateInterpolate");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkUpdateMovement = new Unity.Profiling.ProfilerMarker("CCMove.UpdateMovement");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkUpdateRotation = new Unity.Profiling.ProfilerMarker("CCMove.UpdateRotation");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkAfterMovementUpdate = new Unity.Profiling.ProfilerMarker("CCMove.AfterMovementUpdate");
+
         public void ManagedUpdate()
         {
 #if UNITY_EDITOR
+            s_mkEditorSettingsSync.Begin();
             Functions.stoppingDistance = stoppingDistance;
             Functions.movementSecure = movementSecure;
             Functions.jumpHeight = jumpHeight;
@@ -391,14 +401,23 @@ namespace MultiplayerARPG
             Functions.rootMotionGroundedVerticalVelocity = rootMotionGroundedVerticalVelocity;
 
             Functions.snapThreshold = snapThreshold;
+            s_mkEditorSettingsSync.End();
 #endif
             float deltaTime = Time.deltaTime;
             if (!Functions.CanSimulateMovement())
-                Functions.UpdateInterpolate(deltaTime);
+            {
+                using (s_mkUpdateInterpolate.Auto())
+                    Functions.UpdateInterpolate(deltaTime);
+            }
             else
-                Functions.UpdateMovement(deltaTime);
-            Functions.UpdateRotation(deltaTime);
-            Functions.AfterMovementUpdate(deltaTime);
+            {
+                using (s_mkUpdateMovement.Auto())
+                    Functions.UpdateMovement(deltaTime);
+            }
+            using (s_mkUpdateRotation.Auto())
+                Functions.UpdateRotation(deltaTime);
+            using (s_mkAfterMovementUpdate.Auto())
+                Functions.AfterMovementUpdate(deltaTime);
             if (_forceUngroundCountdown > 0f)
                 _forceUngroundCountdown -= deltaTime;
         }
@@ -425,7 +444,7 @@ namespace MultiplayerARPG
         {
             if (_forceUngroundCountdown > 0f)
                 return true;
-            return !Physics.CheckSphere(GetAirborneCheckCenter(), airborneCheckRadius, GameInstance.Singleton.GetGameEntityGroundDetectionLayerMask(), QueryTriggerInteraction.Ignore);
+            return PhysicUtils.SceneOf(this).OverlapSphere(GetAirborneCheckCenter(), airborneCheckRadius, s_checkSphereHits, GameInstance.Singleton.GetGameEntityGroundDetectionLayerMask(), QueryTriggerInteraction.Ignore) == 0;
         }
 
         public virtual bool AllowToJump()
@@ -445,7 +464,7 @@ namespace MultiplayerARPG
             if (Time.frameCount == _allowToJumpOrDashCheckFrame)
                 return _isAllowToJumpOrDash;
             _allowToJumpOrDashCheckFrame = Time.frameCount;
-            _isAllowToJumpOrDash = Physics.CheckSphere(GetGroundCheckCenter(), groundCheckRadius, GameInstance.Singleton.GetGameEntityGroundDetectionLayerMask(), QueryTriggerInteraction.Ignore);
+            _isAllowToJumpOrDash = PhysicUtils.SceneOf(this).OverlapSphere(GetGroundCheckCenter(), groundCheckRadius, s_checkSphereHits, GameInstance.Singleton.GetGameEntityGroundDetectionLayerMask(), QueryTriggerInteraction.Ignore) > 0;
             return _isAllowToJumpOrDash;
         }
 
@@ -504,7 +523,13 @@ namespace MultiplayerARPG
             CacheCharacterController.enabled = false;
             EntityTransform.position = position;
             CacheCharacterController.enabled = preChangedEnabled;
+            // Re-enabling the controller resets Physics.IgnoreCollision pairs; listeners (map layering) re-apply them
+            // Only if it was enabled: remote entities interpolate through here every frame with the controller off
+            if (preChangedEnabled)
+                onControllerReenabled?.Invoke(this);
         }
+
+        public static event System.Action<CharacterControllerEntityMovement> onControllerReenabled;
 
         public void MarkMovementBoundsDirty()
         {
@@ -626,7 +651,7 @@ namespace MultiplayerARPG
             if (!Functions.CanSimulateMovement() || Functions.IsUnderWater || _forceUngroundCountdown > 0f || motion.y > 0f)
                 return Vector3.zero;
 
-            if (Physics.Raycast(EntityTransform.position + (Vector3.down * CacheCharacterController.skinWidth), Vector3.down, out RaycastHit hit, groundSnapDistance, GameInstance.Singleton.GetGameEntityGroundDetectionLayerMask(), QueryTriggerInteraction.Ignore) && hit.normal != Vector3.up)
+            if (PhysicUtils.SceneOf(this).Raycast(EntityTransform.position + (Vector3.down * CacheCharacterController.skinWidth), Vector3.down, out RaycastHit hit, groundSnapDistance, GameInstance.Singleton.GetGameEntityGroundDetectionLayerMask(), QueryTriggerInteraction.Ignore) && hit.normal != Vector3.up)
                 return Vector3.down * hit.distance;
 
             return Vector3.zero;

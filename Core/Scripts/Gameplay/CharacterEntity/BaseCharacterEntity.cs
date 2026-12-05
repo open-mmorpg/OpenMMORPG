@@ -232,8 +232,8 @@ namespace MultiplayerARPG
             _lastGroundedPosition = EntityTransform.position;
             if (CurrentGameInstance.DimensionType == DimensionType.Dimension3D)
             {
-                AttackPhysicFunctions = new PhysicFunctions(64);
-                FindPhysicFunctions = new PhysicFunctions(128);
+                AttackPhysicFunctions = new PhysicFunctions(64, this);
+                FindPhysicFunctions = new PhysicFunctions(128, this);
             }
             else
             {
@@ -1000,7 +1000,7 @@ namespace MultiplayerARPG
             float distance = delta.magnitude - ACTIVATABLE_LOS_END_MARGIN;
             if (distance <= 0f)
                 return true;
-            int count = Physics.RaycastNonAlloc(origin, delta.normalized, s_losHits, distance, CurrentGameInstance.GetTargetLayerMask(), QueryTriggerInteraction.Ignore);
+            int count = PhysicUtils.SceneOf(this).Raycast(origin, delta.normalized, s_losHits, distance, CurrentGameInstance.GetTargetLayerMask(), QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; ++i)
             {
                 if (IsLineOfSightBlocker(s_losHits[i].collider, targetTransform, EntityTransform))

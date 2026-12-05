@@ -9,9 +9,14 @@ namespace MultiplayerARPG
 {
     public class JobifiedGridSpatialPartitioningAOI : BaseInterestManager
     {
-        private const int InitialResultCapacity = 64;
         protected static readonly ProfilerMarker s_UpdateProfilerMarker = new ProfilerMarker("JobifiedGridSpatialPartitioningAOI - Update");
         protected static readonly ProfilerMarker s_CompleteProfilerMarker = new ProfilerMarker("JobifiedGridSpatialPartitioningAOI - Complete");
+        protected static readonly ProfilerMarker s_JobCompleteProfilerMarker = new ProfilerMarker("AOI.JobComplete");
+        protected static readonly ProfilerMarker s_PlayerResultsProfilerMarker = new ProfilerMarker("AOI.PlayerResults");
+        protected static readonly ProfilerMarker s_ComponentResultsProfilerMarker = new ProfilerMarker("AOI.ComponentResults");
+        protected static readonly ProfilerMarker s_ApplySubscribingsProfilerMarker = new ProfilerMarker("AOI.ApplySubscribings");
+        protected static readonly ProfilerMarker s_StaleCleanupProfilerMarker = new ProfilerMarker("AOI.StaleCleanup");
+        protected static readonly ProfilerMarker s_ApplyOwnerChangesProfilerMarker = new ProfilerMarker("AOI.ApplyOwnerChanges");
 
         public float cellSize = 64f;
         public int maxObjects = 10000;
@@ -21,67 +26,15 @@ namespace MultiplayerARPG
         public Color boundsGizmosColor = Color.green;
 
         private JobifiedGridSpatialPartitioningSystem _system;
-        private float _updateCountDown;
         private Bounds _bounds;
         private Dictionary<uint, HashSet<uint>> _playerSubscribings = new Dictionary<uint, HashSet<uint>>();
         private HashSet<uint> _activePlayerObjectIds = new HashSet<uint>();
         private List<uint> _stalePlayerObjectIds = new List<uint>();
         private HashSet<uint> _alwaysVisibleObjects = new HashSet<uint>();
-        private Queue<NativeList<SpatialObject>> _queryQueue = new Queue<NativeList<SpatialObject>>();
-        private Dictionary<uint, NativeList<SpatialObject>> _queryingPlayerSubscribings = new Dictionary<uint, NativeList<SpatialObject>>();
-        private Dictionary<uint, NativeList<SpatialObject>> _queryingComponentSubscribings = new Dictionary<uint, NativeList<SpatialObject>>();
+        // The object of each query of the pass, by query index: spawned objects' queries first, then components'
+        private List<uint> _queryingObjectIds = new List<uint>();
+        private List<uint> _queryingComponentIds = new List<uint>();
         private bool _isQuerying = false;
-
-        public NativeList<SpatialObject> ReserveResultList()
-        {
-            if (_queryQueue.Count > 0)
-            {
-                return _queryQueue.Dequeue();
-            }
-            else
-            {
-                return new NativeList<SpatialObject>(InitialResultCapacity, Allocator.Persistent);
-            }
-        }
-
-        public void ReturnResultList(NativeList<SpatialObject> resultList)
-        {
-            resultList.Clear();
-            _queryQueue.Enqueue(resultList);
-        }
-
-        /// <summary>
-        /// Every list a pass reserved goes back to the pool exactly once, here. The query jobs must be completed first.
-        /// </summary>
-        private void ReturnQueryingResultLists()
-        {
-            foreach (var resultList in _queryingPlayerSubscribings.Values)
-                ReturnResultList(resultList);
-            _queryingPlayerSubscribings.Clear();
-            foreach (var resultList in _queryingComponentSubscribings.Values)
-                ReturnResultList(resultList);
-            _queryingComponentSubscribings.Clear();
-        }
-
-        public void DisposeResultLists()
-        {
-            foreach (var resultList in _queryingPlayerSubscribings)
-            {
-                if (resultList.Value.IsCreated)
-                    resultList.Value.Dispose();
-            }
-            foreach (var resultList in _queryingComponentSubscribings)
-            {
-                if (resultList.Value.IsCreated)
-                    resultList.Value.Dispose();
-            }
-            while (_queryQueue.Count > 0)
-            {
-                NativeList<SpatialObject> resultList = _queryQueue.Dequeue();
-                if (resultList.IsCreated)
-                    resultList.Dispose();
-            }
-        }
 
         private void OnDrawGizmosSelected()
         {
@@ -94,7 +47,6 @@ namespace MultiplayerARPG
         private void OnDestroy()
         {
             ResetSystem();
-            DisposeResultLists();
         }
 
         private void ResetSystem()
@@ -103,7 +55,8 @@ namespace MultiplayerARPG
             _system = null;
             _isQuerying = false;
 
-            ReturnQueryingResultLists();
+            _queryingObjectIds.Clear();
+            _queryingComponentIds.Clear();
 
             _playerSubscribings.Clear();
             _activePlayerObjectIds.Clear();
@@ -190,7 +143,7 @@ namespace MultiplayerARPG
 
         public override void UpdateInterestManagementImmediate()
         {
-            _updateCountDown = 0f;
+            ForceNextUpdate();
             UpdateInterestManagement(0f);
         }
 
@@ -200,10 +153,8 @@ namespace MultiplayerARPG
                 return;
 
             Manager.Assets.manuallyApplyOwnerChanges = true;
-            _updateCountDown -= deltaTime;
-            if (_updateCountDown > 0)
+            if (!ShouldUpdate(updateInterval))
                 return;
-            _updateCountDown = updateInterval;
 
             // A pass is still waiting for LateUpdate (an immediate update in the same frame).
             // Starting another would overwrite its result lists, and they would never be returned.
@@ -213,8 +164,9 @@ namespace MultiplayerARPG
             using (s_UpdateProfilerMarker.Auto())
             {
                 _system.ClearObjects();
-                // Lists an earlier pass still holds, because it threw before LateUpdate returned them
-                ReturnQueryingResultLists();
+                _system.ClearQueries();
+                _queryingObjectIds.Clear();
+                _queryingComponentIds.Clear();
                 var players = Manager.GetPlayers();
                 while (players.MoveNext())
                 {
@@ -249,9 +201,8 @@ namespace MultiplayerARPG
                         _alwaysVisibleObjects.Add(spawnedObject.ObjectId);
                         continue;
                     }
-                    NativeList<SpatialObject> nativeQueryResult = ReserveResultList();
-                    _queryingPlayerSubscribings[spawnedObject.ObjectId] = nativeQueryResult;
-                    _system.QuerySphere(spawnedObject.transform.position, GetVisibleRange(spawnedObject), nativeQueryResult);
+                    _queryingObjectIds.Add(spawnedObject.ObjectId);
+                    _system.AddSphereQuery(spawnedObject.transform.position, GetVisibleRange(spawnedObject));
                 }
 
                 var components = SpatialObjectContainer.GetEnumerator();
@@ -263,19 +214,20 @@ namespace MultiplayerARPG
                     component.ClearSubscribers();
                     if (!component.SpatialObjectEnabled)
                         continue;
-                    NativeList<SpatialObject> nativeQueryResult = ReserveResultList();
-                    _queryingComponentSubscribings[component.SpatialObjectId] = nativeQueryResult;
                     switch (component.SpatialObjectShape)
                     {
                         case SpatialObjectShape.Box:
-                            _system.QueryBox(component.SpatialObjectPosition, component.SpatialObjectExtents, nativeQueryResult);
+                            _system.AddBoxQuery(component.SpatialObjectPosition, component.SpatialObjectExtents);
                             break;
                         default:
-                            _system.QuerySphere(component.SpatialObjectPosition, component.SpatialObjectRadius, nativeQueryResult);
+                            _system.AddSphereQuery(component.SpatialObjectPosition, component.SpatialObjectRadius);
                             break;
                     }
+                    _queryingComponentIds.Add(component.SpatialObjectId);
                 }
 
+                // One job for all queries
+                _system.ScheduleQueries();
                 _isQuerying = true;
             }
         }
@@ -288,19 +240,23 @@ namespace MultiplayerARPG
 
                 using (s_CompleteProfilerMarker.Auto())
                 {
-                    _system.Complete();
+                    NativeStream.Reader queryResults;
+                    using (s_JobCompleteProfilerMarker.Auto())
+                        queryResults = _system.GetQueryResults();
 
-                    NativeList<SpatialObject> queryResult;
+                    // Begin/End instead of using blocks to keep the loops below unindented; a throw only skews that frame's samples
+                    s_PlayerResultsProfilerMarker.Begin();
                     HashSet<uint> subscribings;
                     LiteNetLibIdentity foundPlayerObject;
-                    foreach (var playerQueryKvp in _queryingPlayerSubscribings)
+                    int queryIndex = 0;
+                    for (int q = 0; q < _queryingObjectIds.Count; ++q, ++queryIndex)
                     {
-                        queryResult = playerQueryKvp.Value;
-                        if (Manager.Assets.TryGetSpawnedObject(playerQueryKvp.Key, out LiteNetLibIdentity spawnedObject))
+                        if (Manager.Assets.TryGetSpawnedObject(_queryingObjectIds[q], out LiteNetLibIdentity spawnedObject))
                         {
-                            for (int i = 0; i < queryResult.Length; ++i)
+                            int count = queryResults.BeginForEachIndex(queryIndex);
+                            for (int i = 0; i < count; ++i)
                             {
-                                uint contactedObjectId = queryResult[i].objectId;
+                                uint contactedObjectId = queryResults.Read<uint>();
                                 if (!Manager.Assets.TryGetSpawnedObject(contactedObjectId, out foundPlayerObject))
                                     continue;
                                 if (!ShouldSubscribe(foundPlayerObject, spawnedObject, false))
@@ -310,26 +266,29 @@ namespace MultiplayerARPG
                                 subscribings.Add(spawnedObject.ObjectId);
                                 _playerSubscribings[contactedObjectId] = subscribings;
                             }
+                            queryResults.EndForEachIndex();
                         }
                     }
+                    s_PlayerResultsProfilerMarker.End();
 
-                    foreach (var componentQueryKvp in _queryingComponentSubscribings)
+                    s_ComponentResultsProfilerMarker.Begin();
+                    for (int q = 0; q < _queryingComponentIds.Count; ++q, ++queryIndex)
                     {
-                        queryResult = componentQueryKvp.Value;
-                        if (SpatialObjectContainer.TryGet(componentQueryKvp.Key, out ISpatialObjectComponent component))
+                        if (SpatialObjectContainer.TryGet(_queryingComponentIds[q], out ISpatialObjectComponent component))
                         {
-                            for (int i = 0; i < queryResult.Length; ++i)
+                            int count = queryResults.BeginForEachIndex(queryIndex);
+                            for (int i = 0; i < count; ++i)
                             {
-                                uint contactedObjectId = queryResult[i].objectId;
+                                uint contactedObjectId = queryResults.Read<uint>();
                                 if (Manager.Assets.TryGetSpawnedObject(contactedObjectId, out foundPlayerObject))
                                     component.AddSubscriber(foundPlayerObject.ObjectId);
                             }
+                            queryResults.EndForEachIndex();
                         }
                     }
-                    // Returned only after both loops: if one throws, the lists stay in the
-                    // dictionaries and the next pass returns them, never twice
-                    ReturnQueryingResultLists();
+                    s_ComponentResultsProfilerMarker.End();
 
+                    s_ApplySubscribingsProfilerMarker.Begin();
                     _activePlayerObjectIds.Clear();
                     var players = Manager.GetPlayers();
                     while (players.MoveNext())
@@ -367,6 +326,9 @@ namespace MultiplayerARPG
                             }
                         }
                     }
+                    s_ApplySubscribingsProfilerMarker.End();
+
+                    s_StaleCleanupProfilerMarker.Begin();
                     _stalePlayerObjectIds.Clear();
                     foreach (uint playerObjectId in _playerSubscribings.Keys)
                     {
@@ -375,10 +337,12 @@ namespace MultiplayerARPG
                     }
                     foreach (uint playerObjectId in _stalePlayerObjectIds)
                         _playerSubscribings.Remove(playerObjectId);
+                    s_StaleCleanupProfilerMarker.End();
                 }
             }
 
-            Manager.Assets.ApplyOwnerChanges();
+            using (s_ApplyOwnerChangesProfilerMarker.Auto())
+                Manager.Assets.ApplyOwnerChanges();
         }
     }
 }
