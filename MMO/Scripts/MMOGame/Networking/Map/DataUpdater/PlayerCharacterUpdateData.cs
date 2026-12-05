@@ -7,12 +7,15 @@ namespace MultiplayerARPG.MMO
 #if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
         public TransactionUpdateCharacterState _updateState;
         public PlayerCharacterData _playerCharacterData;
+        // Counts Update calls, so a save can tell whether newer data arrived while it ran
+        private int _version;
 
         public void Update(TransactionUpdateCharacterState appendState, IPlayerCharacterData playerCharacterData)
         {
             _playerCharacterData = null;
             if (playerCharacterData == null)
                 return;
+            _version++;
             _updateState |= appendState;
             // The DB only writes the parts flagged in _updateState, so clone only those (position-only saves skip inventory etc.)
             _playerCharacterData = playerCharacterData.CloneTo(new PlayerCharacterData(),
@@ -39,8 +42,12 @@ namespace MultiplayerARPG.MMO
                 updater.PlayerCharacterDataSaved(_playerCharacterData.Id);
                 return true;
             }
+            int version = _version;
             if (await updater.Manager.SaveCharacter(_updateState, _playerCharacterData))
             {
+                // Data updated during the save is newer than what was saved: keep it for the next proceed
+                if (version != _version)
+                    return true;
                 updater.PlayerCharacterDataSaved(_playerCharacterData.Id);
                 _updateState = TransactionUpdateCharacterState.None;
                 _playerCharacterData = null;

@@ -157,6 +157,43 @@ namespace OpenMMORPG.Tests
             Assert.That(_db.WasCalled(nameof(IDatabaseClient.UpdateCharacterAsync)));
             Assert.That(Despawning(), Is.Empty);
         }
+
+        [Test]
+        public void AChangeMadeWhileACharacterIsSavingIsSavedNextTime()
+        {
+            MapNetworkManagerDataUpdater updater = _map.DataUpdater;
+            PlayerCharacterData data = new PlayerCharacterData() { Id = "character-2" };
+            updater.EnqueuePlayerCharacterSave(TransactionUpdateCharacterState.Character, data);
+            IDictionary queued = TestReflection.GetField<IDictionary>(updater, "_playerCharacterUpdateDataDict");
+            PlayerCharacterUpdateData updateData = (PlayerCharacterUpdateData)queued[data.Id];
+            // The character's items change while its earlier state is being written
+            _db.On<UpdateCharacterReq, CharacterResp>(nameof(IDatabaseClient.UpdateCharacterAsync), request =>
+            {
+                updater.EnqueuePlayerCharacterSave(TransactionUpdateCharacterState.Items, data);
+                return new CharacterResp();
+            });
+
+            Assert.That(TestAsync.Wait(updateData.ProceedSave(updater)), Is.True);
+
+            Assert.That(queued.Contains(data.Id), "the newer change is still waiting to be saved");
+            Assert.That(updateData._updateState.Has(TransactionUpdateCharacterState.Items));
+            Assert.That(updateData._playerCharacterData, Is.Not.Null);
+        }
+
+        [Test]
+        public void ACharacterSavedWithNoChangeDuringTheSaveIsNoLongerQueued()
+        {
+            MapNetworkManagerDataUpdater updater = _map.DataUpdater;
+            PlayerCharacterData data = new PlayerCharacterData() { Id = "character-2" };
+            updater.EnqueuePlayerCharacterSave(TransactionUpdateCharacterState.Character, data);
+            IDictionary queued = TestReflection.GetField<IDictionary>(updater, "_playerCharacterUpdateDataDict");
+            PlayerCharacterUpdateData updateData = (PlayerCharacterUpdateData)queued[data.Id];
+            _db.On<UpdateCharacterReq, CharacterResp>(nameof(IDatabaseClient.UpdateCharacterAsync), request => new CharacterResp());
+
+            Assert.That(TestAsync.Wait(updateData.ProceedSave(updater)), Is.True);
+
+            Assert.That(queued.Contains(data.Id), Is.False);
+        }
     }
 }
 #endif
