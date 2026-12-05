@@ -181,7 +181,16 @@ namespace MultiplayerARPG
 
         // Remote-client snapshot interpolation: render a little behind the newest server state so late packets don't stall the copy
         private const float REMOTE_INTERP_DELAY_TICKS = 2f;
-        private readonly List<(float time, Vector3 position)> _remoteSnapshots = new List<(float, Vector3)>();
+        // Yaw and movement states ride with the position, so they apply when the drawn position gets there, not on arrival
+        private struct RemoteSnapshot
+        {
+            public float time;
+            public Vector3 position;
+            public float yAngle;
+            public MovementState movementState;
+            public ExtraMovementState extraMovementState;
+        }
+        private readonly List<RemoteSnapshot> _remoteSnapshots = new List<RemoteSnapshot>();
         private long _remoteSnapshotBaseTimestamp;
         private float _remoteRenderTime;
 
@@ -505,7 +514,7 @@ namespace MultiplayerARPG
             }
         }
 
-        private void AddRemoteSnapshot(long peerTimestamp, Vector3 position)
+        private void AddRemoteSnapshot(long peerTimestamp, Vector3 position, float yAngle, MovementState movementState, ExtraMovementState extraMovementState)
         {
             if (_remoteSnapshots.Count == 0)
                 _remoteSnapshotBaseTimestamp = peerTimestamp;
@@ -513,7 +522,14 @@ namespace MultiplayerARPG
             float delay = REMOTE_INTERP_DELAY_TICKS * Entity.Manager.LogicUpdater.DeltaTimeF;
             if (_remoteSnapshots.Count == 0)
                 _remoteRenderTime = time - delay;
-            _remoteSnapshots.Add((time, position));
+            _remoteSnapshots.Add(new RemoteSnapshot
+            {
+                time = time,
+                position = position,
+                yAngle = yAngle,
+                movementState = movementState,
+                extraMovementState = extraMovementState,
+            });
         }
 
         private void ClearRemoteSnapshots()
@@ -535,15 +551,25 @@ namespace MultiplayerARPG
             _remoteRenderTime = Mathf.Min(_remoteRenderTime, latest);
             while (_remoteSnapshots.Count > 2 && _remoteSnapshots[1].time <= _remoteRenderTime)
                 _remoteSnapshots.RemoveAt(0);
-            var a = _remoteSnapshots[0];
+            RemoteSnapshot a = _remoteSnapshots[0];
             if (_remoteSnapshots.Count == 1)
             {
                 EntityMovement.SetPosition(a.position);
+                ApplyRemoteSnapshotState(a, a.yAngle);
                 return;
             }
-            var b = _remoteSnapshots[1];
+            RemoteSnapshot b = _remoteSnapshots[1];
             float t = b.time > a.time ? Mathf.Clamp01((_remoteRenderTime - a.time) / (b.time - a.time)) : 1f;
             EntityMovement.SetPosition(Vector3.Lerp(a.position, b.position, t));
+            // States from the nearer snapshot, so a stop switches to idle as the drawn position reaches the stop point
+            ApplyRemoteSnapshotState(t < 0.5f ? a : b, Mathf.LerpAngle(a.yAngle, b.yAngle, t));
+        }
+
+        private void ApplyRemoteSnapshotState(RemoteSnapshot snapshot, float yAngle)
+        {
+            MovementState = _tempMovementState = snapshot.movementState;
+            ExtraMovementState = _tempExtraMovementState = snapshot.extraMovementState;
+            TurnImmediately(yAngle);
         }
 
         private static readonly Unity.Profiling.ProfilerMarker s_mkWaterCheck = new Unity.Profiling.ProfilerMarker("Move3D.WaterCheck");
@@ -1578,7 +1604,9 @@ namespace MultiplayerARPG
                 // Prepare time
                 long deltaTime = _acceptedPositionTimestamp > 0 ? (peerTimestamp - _acceptedPositionTimestamp) : 0;
                 float unityDeltaTime = (float)(deltaTime * TIMESTAMP_TO_UNITY_TIME_MULTIPLIER);
-                if (Vector3.Distance(position, EntityTransform.position) >= snapThreshold)
+                // A remote entity is drawn behind the newest state on purpose: measure from the newest buffered state instead
+                Vector3 snapFrom = !IsOwnerClient && _remoteSnapshots.Count > 0 ? _remoteSnapshots[_remoteSnapshots.Count - 1].position : EntityTransform.position;
+                if (Vector3.Distance(position, snapFrom) >= snapThreshold)
                 {
                     // Snap character to the position if character is too far from the position
                     if (movementSecure == MovementSecure.ServerAuthoritative || !IsOwnerClient)
@@ -1592,21 +1620,19 @@ namespace MultiplayerARPG
                     _endInterpPosition = position;
                     ClearRemoteSnapshots();
                     if (!IsOwnerClient)
-                        AddRemoteSnapshot(peerTimestamp, position);
+                        AddRemoteSnapshot(peerTimestamp, position, yAngle, movementState, extraMovementState);
                 }
                 else if (!IsOwnerClient)
                 {
-                    RemoteTurnSimulation(true, yAngle, unityDeltaTime);
+                    // Yaw and movement states are applied by UpdateRemoteSnapshotInterpolation, in step with the drawn position
                     _simulatingKeyMovement = true;
                     if (Vector3.Distance(position.GetXZ(), EntityTransform.position.GetXZ()) > MIN_DISTANCE_TO_SIMULATE_MOVEMENT)
                         SetMovePaths(position, false);
                     else
                         NavPaths = null;
-                    MovementState = _tempMovementState = movementState;
-                    ExtraMovementState = _tempExtraMovementState = extraMovementState;
                     _startInterpPosition = EntityTransform.position;
                     _endInterpPosition = position;
-                    AddRemoteSnapshot(peerTimestamp, position);
+                    AddRemoteSnapshot(peerTimestamp, position, yAngle, movementState, extraMovementState);
                 }
                 _acceptedPositionTimestamp = peerTimestamp;
                 _interpElapsedTime = 0f;
