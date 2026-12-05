@@ -1083,7 +1083,9 @@ namespace MultiplayerARPG
                     _previousPlatformPosition = _groundedTransform.position;
                 }
             }
-            Vector3 snapToGroundMotion = EntityMovement.GetSnapToGroundMotion(tempMoveVelocity, platformMotion, forceMotion);
+            // An idle grounded character only gets pressed into the ground it stands on, so skip the snap raycast and CharacterController.Move
+            bool skipIdleMove = CanSkipIdleMove(tempMoveVelocity, platformMotion, forceMotion, replaceMovementForceApplier);
+            Vector3 snapToGroundMotion = skipIdleMove ? Vector3.zero : EntityMovement.GetSnapToGroundMotion(tempMoveVelocity, platformMotion, forceMotion);
             _previousMovement = ((tempMoveVelocity + platformMotion + forceMotion) * deltaTime) + snapToGroundMotion;
             if (Entity.IsOwnerClientOrOwnedByServer && LadderComponent &&
                 LadderComponent.TriggeredLadderEntry && !LadderComponent.ClimbingLadder &&
@@ -1099,7 +1101,34 @@ namespace MultiplayerARPG
                     LadderComponent.CallCmdEnterLadder();
                 }
             }
+            if (skipIdleMove)
+            {
+                _idleMoveRefreshCountdown -= deltaTime;
+                return;
+            }
             EntityMovement.Move(_tempMovementState, _tempExtraMovementState, _previousMovement, deltaTime);
+            _lastMovePosition = EntityTransform.position;
+            _idleMoveRefreshCountdown = IDLE_MOVE_REFRESH_INTERVAL;
+        }
+
+        // Re-run Move this often even while idle, so a character notices ground that disappeared under it
+        private const float IDLE_MOVE_REFRESH_INTERVAL = 0.5f;
+        private Vector3 _lastMovePosition = new Vector3(float.NaN, float.NaN, float.NaN);
+        private float _idleMoveRefreshCountdown;
+
+        private bool CanSkipIdleMove(Vector3 moveVelocity, Vector3 platformMotion, Vector3 forceMotion, EntityMovementForceApplier replaceMovementForceApplier)
+        {
+            return IsServer &&
+                _idleMoveRefreshCountdown > 0f &&
+                IsGrounded && !IsAirborne && !IsUnderWater && !IsClimbing &&
+                !_isJumping && !_acceptedJump && !_applyingJumpForce &&
+                replaceMovementForceApplier == null && _movementForceAppliers.Count == 0 &&
+                _moveDirection.sqrMagnitude <= 0f &&
+                moveVelocity.x == 0f && moveVelocity.z == 0f &&
+                _verticalVelocity == groundedVerticalVelocity &&
+                platformMotion.sqrMagnitude <= 0f && forceMotion.sqrMagnitude <= 0f &&
+                // Exact compare: anything else that moved the transform (teleport, root motion, a script) needs a real Move
+                EntityTransform.position.Equals(_lastMovePosition);
         }
 
         public void UpdateRotation(float deltaTime)
