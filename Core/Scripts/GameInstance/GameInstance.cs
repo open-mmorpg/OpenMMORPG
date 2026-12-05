@@ -1733,6 +1733,8 @@ namespace MultiplayerARPG
 #if !DISABLE_ADDRESSABLES
             AddressableOtherNetworkObjectPrefabs.Clear();
 #endif
+            // ClearData is static, so its hooks are static too: [DevExtMethods("ClearData")] public static void ...
+            DevExtUtils.InvokeStaticDevExtMethods(typeof(GameInstance), "ClearData");
         }
 
         public static bool UseMobileInput()
