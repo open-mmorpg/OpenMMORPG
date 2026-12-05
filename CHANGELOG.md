@@ -3,11 +3,12 @@
 What changed in each release of Open MMORPG, newest first. To update, use
 **Tools > Open MMORPG > Update > Check for Updates**, or import the new package over your project.
 
-## 1.6.8 (2026-12-04)
+## 1.6.9 (2026-12-04)
 
-Includes everything from 1.6.0 to 1.6.7. Rebuild your servers and clients. On HDRP, reinstall the
-HDRP content from **Tools > Open MMORPG > Install > Render Pipeline Content**: several HDRP scripts
-and the `01Home-Singleplayer` scene changed.
+Includes everything from 1.6.0 to 1.6.8. The 1.6.8 release was withdrawn to add this changelog,
+and 1.6.9 is the same kit with it. Rebuild your servers and clients. On HDRP, reinstall the HDRP
+content from **Tools > Open MMORPG > Install > Render Pipeline Content**: several HDRP scripts and
+the `01Home-Singleplayer` scene changed.
 
 **Unity 6.0 LTS is now the oldest supported version** (it was 6000.3). The kit's own code compiles
 with no errors and no obsolete or analyzer warnings from Unity 6.0 to 6.7, and on Unity 7.0 alpha,
