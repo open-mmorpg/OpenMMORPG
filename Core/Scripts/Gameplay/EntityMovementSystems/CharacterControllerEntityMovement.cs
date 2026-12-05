@@ -524,7 +524,9 @@ namespace MultiplayerARPG
             EntityTransform.position = position;
             CacheCharacterController.enabled = preChangedEnabled;
             // Re-enabling the controller resets Physics.IgnoreCollision pairs; listeners (map layering) re-apply them
-            onControllerReenabled?.Invoke(this);
+            // Only if it was enabled: remote entities interpolate through here every frame with the controller off
+            if (preChangedEnabled)
+                onControllerReenabled?.Invoke(this);
         }
 
         public static event System.Action<CharacterControllerEntityMovement> onControllerReenabled;
