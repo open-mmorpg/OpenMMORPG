@@ -20,6 +20,9 @@ namespace LiteNetLibManager
         protected readonly List<LiteNetLibSyncElement> _sendableServerSyncElements = new List<LiteNetLibSyncElement>();
         protected readonly NetDataWriter _gameStatesWriter = new NetDataWriter(true, 1024);
         protected readonly NetDataWriter _syncElementWriter = new NetDataWriter(true, 1024);
+        private readonly NetDataWriter _syncWriteCache = new NetDataWriter(true, 4096);
+        private int _syncWriteGeneration;
+        private bool _useSyncWriteCache;
         protected readonly List<PendingRpcData> _pendingRpcs = new List<PendingRpcData>();
         protected int _pendingRpcBytes;
         protected float _latestServerBaseLineSyncTime = 0f;
@@ -87,6 +90,19 @@ namespace LiteNetLibManager
         {
             // Write element info
             writer.PutPackedInt(syncElement.ElementId);
+            // Delta bytes depend only on the element and tick, not the receiver: serialize once per pass
+            if (_useSyncWriteCache && !initial && !fullListSync)
+            {
+                if (syncElement.CachedWriteGeneration != _syncWriteGeneration)
+                {
+                    syncElement.CachedWriteGeneration = _syncWriteGeneration;
+                    syncElement.CachedWriteOffset = _syncWriteCache.Length;
+                    syncElement.WriteSyncData(tick, false, _syncWriteCache);
+                    syncElement.CachedWriteLength = _syncWriteCache.Length - syncElement.CachedWriteOffset;
+                }
+                writer.Put(_syncWriteCache.Data, syncElement.CachedWriteOffset, syncElement.CachedWriteLength);
+                return;
+            }
             if (fullListSync && syncElement is LiteNetLibSyncList syncList)
                 syncList.WriteFullStateAsOperations(writer);
             else
@@ -438,43 +454,55 @@ namespace LiteNetLibManager
 
             // Drop elements unregistered since the last pass (e.g. despawned identities)
             CompactServerSyncElements();
+            // Each element's delta bytes are written once per pass and copied to every receiver
+            ++_syncWriteGeneration;
+            _syncWriteCache.Reset();
+            _useSyncWriteCache = true;
 
-            s_mkSyncFilter.Begin();
-            // Filter which elements can be synced. Only an identity's subscribers can receive its
-            // elements (base CanSyncFromServer), so visit those instead of every player.
-            foreach (LiteNetLibSyncElement syncElement in _updatingServerSyncElements)
+            try
             {
-                if (!syncElement.IsRegisteredOnServer || syncElement.Identity == null)
-                    continue;
-                foreach (long connectionId in syncElement.Identity.Subscribers)
+                s_mkSyncFilter.Begin();
+                // Filter which elements can be synced. Only an identity's subscribers can receive its
+                // elements (base CanSyncFromServer), so visit those instead of every player.
+                foreach (LiteNetLibSyncElement syncElement in _updatingServerSyncElements)
                 {
-                    if (!Players.TryGetValue(connectionId, out tempPlayer) || !tempPlayer.IsReady)
+                    if (!syncElement.IsRegisteredOnServer || syncElement.Identity == null)
                         continue;
-                    if (!syncElement.CanSyncFromServer(tempPlayer, syncBaseLine))
+                    foreach (long connectionId in syncElement.Identity.Subscribers)
+                    {
+                        if (!Players.TryGetValue(connectionId, out tempPlayer) || !tempPlayer.IsReady)
+                            continue;
+                        if (!syncElement.CanSyncFromServer(tempPlayer, syncBaseLine))
+                            continue;
+                        if (syncBaseLine || !syncElement.CanSyncDelta())
+                            tempPlayer.SyncingStates.AppendDataSyncState(syncElement);
+                        else
+                            tempPlayer.SyncingDeltaStates.AppendDataSyncState(syncElement);
+                    }
+                }
+
+                s_mkSyncFilter.End();
+
+                foreach (var playerKvp in Players)
+                {
+                    tempPlayer = playerKvp.Value;
+                    if (!tempPlayer.IsReady)
                         continue;
-                    if (syncBaseLine || !syncElement.CanSyncDelta())
-                        tempPlayer.SyncingStates.AppendDataSyncState(syncElement);
-                    else
-                        tempPlayer.SyncingDeltaStates.AppendDataSyncState(syncElement);
+                    s_mkSyncBaseline.Begin();
+                    SyncGameStateToClient(tempPlayer);
+                    s_mkSyncBaseline.End();
+                    if (!syncBaseLine)
+                    {
+                        s_mkSyncDelta.Begin();
+                        SyncDeltaDataToClient(tempPlayer);
+                        s_mkSyncDelta.End();
+                    }
                 }
             }
-
-            s_mkSyncFilter.End();
-
-            foreach (var playerKvp in Players)
+            finally
             {
-                tempPlayer = playerKvp.Value;
-                if (!tempPlayer.IsReady)
-                    continue;
-                s_mkSyncBaseline.Begin();
-                SyncGameStateToClient(tempPlayer);
-                s_mkSyncBaseline.End();
-                if (!syncBaseLine)
-                {
-                    s_mkSyncDelta.Begin();
-                    SyncDeltaDataToClient(tempPlayer);
-                    s_mkSyncDelta.End();
-                }
+                // Bytes cached in this pass go stale once values change after it
+                _useSyncWriteCache = false;
             }
 
             s_mkSynced.Begin();
