@@ -501,7 +501,7 @@ namespace LiteNetLibManager
             ClientSyncingStates.Clear();
             RttCalculator.Reset();
             _updatingClientSyncElements.Clear();
-            _updatingServerSyncElements.Clear();
+            ClearServerSyncElements();
             ClearPendingRpcs();
 
             if (!doNotEnterGameOnConnect)
@@ -517,7 +517,7 @@ namespace LiteNetLibManager
             ClientSyncingStates.Clear();
             RttCalculator.Reset();
             _updatingClientSyncElements.Clear();
-            _updatingServerSyncElements.Clear();
+            ClearServerSyncElements();
             ClearPendingRpcs();
 
             string activeSceneName = SceneManager.GetActiveScene().name;

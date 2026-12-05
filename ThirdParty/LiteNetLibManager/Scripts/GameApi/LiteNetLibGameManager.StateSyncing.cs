@@ -436,6 +436,9 @@ namespace LiteNetLibManager
             if (syncBaseLine)
                 _latestServerBaseLineSyncTime = currentTime;
 
+            // Drop elements unregistered since the last pass (e.g. despawned identities)
+            CompactServerSyncElements();
+
             s_mkSyncFilter.Begin();
             if (_updatingServerSyncElements.Count > 0)
             {
@@ -476,13 +479,12 @@ namespace LiteNetLibManager
             }
 
             s_mkSynced.Begin();
-            if (_updatingServerSyncElements.Count > 0)
+            for (int i = _updatingServerSyncElements.Count - 1; i >= 0; --i)
             {
-                for (int i = _updatingServerSyncElements.Count - 1; i >= 0; --i)
-                {
+                if (_updatingServerSyncElements[i].IsRegisteredOnServer)
                     _updatingServerSyncElements[i].Synced(tick, syncBaseLine);
-                }
             }
+            CompactServerSyncElements();
             s_mkSynced.End();
         }
 
@@ -824,13 +826,42 @@ namespace LiteNetLibManager
 
         internal void RegisterServerSyncElement(LiteNetLibSyncElement syncElement)
         {
-            if (!_updatingServerSyncElements.Contains(syncElement))
-                _updatingServerSyncElements.Add(syncElement);
+            syncElement.IsRegisteredOnServer = true;
+            if (syncElement.IsInServerUpdateList)
+                return;
+            syncElement.IsInServerUpdateList = true;
+            _updatingServerSyncElements.Add(syncElement);
         }
 
         internal void UnregisterServerSyncElement(LiteNetLibSyncElement syncElement)
         {
-            _updatingServerSyncElements.Remove(syncElement);
+            // Only flagged here; CompactServerSyncElements drops it from the list once per sync pass.
+            syncElement.IsRegisteredOnServer = false;
+        }
+
+        private void CompactServerSyncElements()
+        {
+            int count = _updatingServerSyncElements.Count;
+            int write = 0;
+            for (int i = 0; i < count; ++i)
+            {
+                LiteNetLibSyncElement syncElement = _updatingServerSyncElements[i];
+                if (syncElement.IsRegisteredOnServer)
+                    _updatingServerSyncElements[write++] = syncElement;
+                else
+                    syncElement.IsInServerUpdateList = false;
+            }
+            _updatingServerSyncElements.RemoveRange(write, count - write);
+        }
+
+        private void ClearServerSyncElements()
+        {
+            foreach (LiteNetLibSyncElement syncElement in _updatingServerSyncElements)
+            {
+                syncElement.IsRegisteredOnServer = false;
+                syncElement.IsInServerUpdateList = false;
+            }
+            _updatingServerSyncElements.Clear();
         }
 
         internal void RegisterClientSyncElement(LiteNetLibSyncElement syncElement)

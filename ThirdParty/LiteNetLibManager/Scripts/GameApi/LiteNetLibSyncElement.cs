@@ -7,6 +7,11 @@ namespace LiteNetLibManager
     {
         public abstract byte ElementType { get; }
 
+        // Server update-list bookkeeping, kept on the element so register/unregister are O(1).
+        // A hashed set can't be used: GetHashCode includes IsSpawned, which changes.
+        internal bool IsRegisteredOnServer;
+        internal bool IsInServerUpdateList;
+
         internal virtual bool CanSyncFromServer(LiteNetLibPlayer player, bool isBaseLine)
         {
             return Identity.Subscribers.Contains(player.ConnectionId);
