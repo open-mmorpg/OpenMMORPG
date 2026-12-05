@@ -12,6 +12,9 @@ namespace MultiplayerARPG
         // (and flagged for saving). Removals are still sent at once. Logout / map change saves everything.
         public const int SKILL_BUFF_SYNC_EVERY_UPDATES = 10;
         public const string KEY_VEHICLE_BUFF = "<VEHICLE_BUFF>";
+        // The client's 1 s countdown phase isn't the server's and can run up to 1 s ahead: it stops here, above 0, so a buff
+        // (UI filters <= 0) or cooldown only ends when the server removes it
+        private const float CLIENT_COUNTDOWN_FLOOR = 0.001f;
 
         private float _updatingTime;
         private int _updatesSinceDurationSync;
@@ -213,7 +216,10 @@ namespace MultiplayerARPG
                 for (int i = 0; i < buffList.Count; ++i)
                 {
                     CharacterBuff buff = buffList[i];
+                    if (buff.buffRemainsDuration <= CLIENT_COUNTDOWN_FLOOR)
+                        continue;
                     buff.Update(_updatingTime);
+                    buff.buffRemainsDuration = Mathf.Max(buff.buffRemainsDuration, CLIENT_COUNTDOWN_FLOOR);
                     buffList.SetWithoutSync(i, buff);
                 }
             }
@@ -222,7 +228,10 @@ namespace MultiplayerARPG
                 for (int i = 0; i < skillUsageList.Count; ++i)
                 {
                     CharacterSkillUsage skillUsage = skillUsageList[i];
+                    if (skillUsage.coolDownRemainsDuration <= CLIENT_COUNTDOWN_FLOOR)
+                        continue;
                     skillUsage.Update(_updatingTime);
+                    skillUsage.coolDownRemainsDuration = Mathf.Max(skillUsage.coolDownRemainsDuration, CLIENT_COUNTDOWN_FLOOR);
                     skillUsageList.SetWithoutSync(i, skillUsage);
                 }
             }
