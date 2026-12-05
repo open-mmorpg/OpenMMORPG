@@ -187,7 +187,8 @@ namespace MultiplayerARPG
         // Yaw and movement states ride with the position, so they apply when the drawn position gets there, not on arrival
         private struct RemoteSnapshot
         {
-            public float time;
+            // Double: a float stops being frame-accurate after hours in view
+            public double time;
             public Vector3 position;
             public float yAngle;
             public MovementState movementState;
@@ -195,7 +196,7 @@ namespace MultiplayerARPG
         }
         private readonly List<RemoteSnapshot> _remoteSnapshots = new List<RemoteSnapshot>();
         private long _remoteSnapshotBaseTimestamp;
-        private float _remoteRenderTime;
+        private double _remoteRenderTime;
         private float _remoteSendGap;
 
         // Server validate codes
@@ -522,12 +523,22 @@ namespace MultiplayerARPG
         {
             if (_remoteSnapshots.Count == 0)
                 _remoteSnapshotBaseTimestamp = peerTimestamp;
-            float time = (peerTimestamp - _remoteSnapshotBaseTimestamp) * TIMESTAMP_TO_UNITY_TIME_MULTIPLIER;
-            if (_remoteSnapshots.Count > 0)
+            double time = (peerTimestamp - _remoteSnapshotBaseTimestamp) * 0.001;
+            int last = _remoteSnapshots.Count - 1;
+            if (last >= 0)
             {
-                float gap = time - _remoteSnapshots[_remoteSnapshots.Count - 1].time;
-                if (gap > 0f && gap <= REMOTE_SEND_GAP_MAX)
-                    _remoteSendGap = _remoteSendGap > 0f ? Mathf.Lerp(_remoteSendGap, gap, 0.25f) : gap;
+                RemoteSnapshot previous = _remoteSnapshots[last];
+                float gap = (float)(time - previous.time);
+                float sendGap = _remoteSendGap > 0f ? _remoteSendGap : Entity.Manager.LogicUpdater.DeltaTimeF;
+                if (last > 0 && gap > sendGap * 1.5f && previous.position == _remoteSnapshots[last - 1].position)
+                {
+                    // Idle skip: it stood still until one send before this state, so don't spread its first step over the pause
+                    previous.time = time - sendGap;
+                    _remoteSnapshots[last] = previous;
+                    _remoteRenderTime = System.Math.Max(_remoteRenderTime, time - RemoteInterpDelay());
+                }
+                else if (gap > 0f && gap <= REMOTE_SEND_GAP_MAX)
+                    _remoteSendGap = _remoteSendGap > 0f ? Mathf.Lerp(_remoteSendGap, gap, 0.5f) : gap;
             }
             if (_remoteSnapshots.Count == 0)
                 _remoteRenderTime = time - RemoteInterpDelay();
@@ -557,12 +568,12 @@ namespace MultiplayerARPG
             int count = _remoteSnapshots.Count;
             if (count == 0)
                 return;
-            float latest = _remoteSnapshots[count - 1].time;
-            float error = latest - RemoteInterpDelay() - _remoteRenderTime;
+            double latest = _remoteSnapshots[count - 1].time;
+            double error = latest - RemoteInterpDelay() - _remoteRenderTime;
             // Clock runs at real speed; ease toward the target delay, hard resync only after a long stall
-            _remoteRenderTime += deltaTime + (Mathf.Abs(error) > 0.5f ? error : error * Mathf.Min(1f, deltaTime * 2f));
+            _remoteRenderTime += deltaTime + (System.Math.Abs(error) > 0.5 ? error : error * Mathf.Min(1f, deltaTime * 2f));
             // Never extrapolate: hold the newest state if the buffer runs dry
-            _remoteRenderTime = Mathf.Min(_remoteRenderTime, latest);
+            _remoteRenderTime = System.Math.Min(_remoteRenderTime, latest);
             while (_remoteSnapshots.Count > 2 && _remoteSnapshots[1].time <= _remoteRenderTime)
                 _remoteSnapshots.RemoveAt(0);
             RemoteSnapshot a = _remoteSnapshots[0];
@@ -573,7 +584,7 @@ namespace MultiplayerARPG
                 return;
             }
             RemoteSnapshot b = _remoteSnapshots[1];
-            float t = b.time > a.time ? Mathf.Clamp01((_remoteRenderTime - a.time) / (b.time - a.time)) : 1f;
+            float t = b.time > a.time ? Mathf.Clamp01((float)((_remoteRenderTime - a.time) / (b.time - a.time))) : 1f;
             EntityMovement.SetPosition(Vector3.Lerp(a.position, b.position, t));
             // States from the nearer snapshot, so a stop switches to idle as the drawn position reaches the stop point
             ApplyRemoteSnapshotState(t < 0.5f ? a : b, Mathf.LerpAngle(a.yAngle, b.yAngle, t));
@@ -581,6 +592,8 @@ namespace MultiplayerARPG
 
         private void ApplyRemoteSnapshotState(RemoteSnapshot snapshot, float yAngle)
         {
+            if (snapshot.movementState.Has(MovementState.IsJump) && !MovementState.Has(MovementState.IsJump))
+                Entity.PlayJumpAnimation();
             MovementState = _tempMovementState = snapshot.movementState;
             ExtraMovementState = _tempExtraMovementState = snapshot.extraMovementState;
             TurnImmediately(yAngle);
@@ -1647,6 +1660,8 @@ namespace MultiplayerARPG
                     _startInterpPosition = EntityTransform.position;
                     _endInterpPosition = position;
                     AddRemoteSnapshot(peerTimestamp, position, yAngle, movementState, extraMovementState);
+                    // The jump and the dash turn apply with the snapshot, not on arrival
+                    movementState &= ~(MovementState.IsJump | MovementState.IsDash);
                 }
                 _acceptedPositionTimestamp = peerTimestamp;
                 _interpElapsedTime = 0f;
