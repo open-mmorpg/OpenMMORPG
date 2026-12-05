@@ -219,7 +219,6 @@ namespace MultiplayerARPG
         private NativeList<byte> _movementForceBytes;
         private NativeList<byte> _movementPrefixBytes;
         private NativeList<MovementPrefixRecord> _movementPrefixRecordsNative;
-        private readonly List<long> _sentMovementStaleConnections = new List<long>();
         private readonly List<uint> _movementQuantizedObjectIds = new List<uint>();
 
         protected override void Awake()
@@ -511,6 +510,9 @@ namespace MultiplayerARPG
             {
                 component.UpdateClientReadyToInstantiateObjectsStates(this, _clientReadyToInstantiateObjectsStates);
             }
+            // Drop the connection's movement buffers now: LiteNetLib reuses peer ids, so a new connection must not inherit its sent states
+            if (_sentMovementStates.Remove(connectionId, out MovementConnectionBuffers movementBuffers))
+                movementBuffers.Dispose();
             base.OnPeerDisconnected(connectionId, reason, socketError);
         }
 
@@ -1081,22 +1083,6 @@ namespace MultiplayerARPG
             }
             _serverStateFlagsPass.ConsumeAll();
         }
-        private void PruneSentMovementStates()
-        {
-            if (_sentMovementStates.Count <= Players.Count)
-                return;
-            _sentMovementStaleConnections.Clear();
-            foreach (long id in _sentMovementStates.Keys)
-            {
-                if (!Players.ContainsKey(id))
-                    _sentMovementStaleConnections.Add(id);
-            }
-            foreach (long id in _sentMovementStaleConnections)
-            {
-                _sentMovementStates[id].Dispose();
-                _sentMovementStates.Remove(id);
-            }
-        }
 
         private void DisposeSentMovementStates()
         {
@@ -1147,7 +1133,6 @@ namespace MultiplayerARPG
             _movementSendTick++;
             _movementCache.Clear();
             _movementGatherEntries.Clear();
-            PruneSentMovementStates();
             List<MovementPlayerPass> passes = _movementPasses;
             passes.Clear();
             quantizedObjectIds.Clear();
