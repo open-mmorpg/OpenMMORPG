@@ -113,8 +113,8 @@ namespace MultiplayerARPG.GameData.Model.Playables
 
         public override void UpdateAnimation(float deltaTime)
         {
-            // A dedicated server has no watcher for the LOD, so throttle to a fixed rate, the skipped time folded into the next evaluate
-            if (Entity != null && !Entity.IsClient)
+            // A dedicated server has no watcher for the LOD, so throttle to a fixed rate, the skipped time folded into the next evaluate (IsServer: unspawned previews are neither)
+            if (Entity != null && Entity.IsServer && !Entity.IsClient)
             {
                 float rate = GameInstance.Singleton.serverAnimationUpdateRate;
                 if (rate > 0f)
