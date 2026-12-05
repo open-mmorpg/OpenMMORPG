@@ -130,7 +130,9 @@ namespace MultiplayerARPG.GameData.Model.Playables
         public AssetReferenceAudioClip[] addressableAudioClips = new AssetReferenceAudioClip[0];
 #endif
 
-        public async UniTask<AudioClip> GetRandomAudioClip()
+        // Not `async`: the only await is in the addressables branch, so an async method warns CS1998
+        // whenever DISABLE_ADDRESSABLES or UNITY_SERVER compiles that branch out.
+        public UniTask<AudioClip> GetRandomAudioClip()
         {
 #if !UNITY_SERVER
             AudioClip[] tempAudioClips = null;
@@ -139,19 +141,17 @@ namespace MultiplayerARPG.GameData.Model.Playables
 #endif
             if (tempAudioClips != null && tempAudioClips.Length > 0)
             {
-                return tempAudioClips[Random.Range(0, tempAudioClips.Length)];
+                return UniTask.FromResult(tempAudioClips[Random.Range(0, tempAudioClips.Length)]);
             }
 #if !DISABLE_ADDRESSABLES
             else if (addressableAudioClips != null && addressableAudioClips.Length > 0)
             {
                 AssetReferenceAudioClip clip = addressableAudioClips.GetRandomObjectInArray(out int index);
-                return await clip.GetOrLoadObjectAsync<AudioClip>();
+                return clip.GetOrLoadObjectAsync<AudioClip>();
             }
 #endif
-#else
-            await UniTask.CompletedTask;
 #endif
-            return null;
+            return UniTask.FromResult<AudioClip>(null);
         }
 
         public float GetClipLength()
