@@ -440,23 +440,22 @@ namespace LiteNetLibManager
             CompactServerSyncElements();
 
             s_mkSyncFilter.Begin();
-            if (_updatingServerSyncElements.Count > 0)
+            // Filter which elements can be synced. Only an identity's subscribers can receive its
+            // elements (base CanSyncFromServer), so visit those instead of every player.
+            foreach (LiteNetLibSyncElement syncElement in _updatingServerSyncElements)
             {
-                // Filter which elements can be synced
-                foreach (var playerKvp in Players)
+                if (!syncElement.IsRegisteredOnServer || syncElement.Identity == null)
+                    continue;
+                foreach (long connectionId in syncElement.Identity.Subscribers)
                 {
-                    tempPlayer = playerKvp.Value;
-                    if (!tempPlayer.IsReady)
+                    if (!Players.TryGetValue(connectionId, out tempPlayer) || !tempPlayer.IsReady)
                         continue;
-                    foreach (LiteNetLibSyncElement syncElement in _updatingServerSyncElements)
-                    {
-                        if (!syncElement.CanSyncFromServer(tempPlayer, syncBaseLine))
-                            continue;
-                        if (syncBaseLine || !syncElement.CanSyncDelta())
-                            tempPlayer.SyncingStates.AppendDataSyncState(syncElement);
-                        else
-                            tempPlayer.SyncingDeltaStates.AppendDataSyncState(syncElement);
-                    }
+                    if (!syncElement.CanSyncFromServer(tempPlayer, syncBaseLine))
+                        continue;
+                    if (syncBaseLine || !syncElement.CanSyncDelta())
+                        tempPlayer.SyncingStates.AppendDataSyncState(syncElement);
+                    else
+                        tempPlayer.SyncingDeltaStates.AppendDataSyncState(syncElement);
                 }
             }
 
