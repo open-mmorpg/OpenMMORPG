@@ -29,6 +29,8 @@ namespace MultiplayerARPG
         // RaycastHit.transform semantics (rigidbody root, else collider) for the resolved collider
         private static Transform HitTransform(RaycastHit hit)
         {
+            if (colliderResolver == null)
+                return hit.transform;
             Collider resolved = Resolve(hit.collider);
             if (resolved == hit.collider)
                 return hit.transform;

@@ -8,9 +8,11 @@ namespace MultiplayerARPG
         /// <summary>Physics scene of the object, so queries stay inside it when objects live in separate physics scenes.</summary>
         public static PhysicsScene SceneOf(Component owner)
         {
-            if (owner == null || !owner.gameObject.scene.IsValid())
+            if (owner == null)
                 return Physics.defaultPhysicsScene;
-            return owner.gameObject.scene.GetPhysicsScene();
+            // Runs before every query on hot paths: one engine read of the scene
+            UnityEngine.SceneManagement.Scene scene = owner.gameObject.scene;
+            return scene.IsValid() ? scene.GetPhysicsScene() : Physics.defaultPhysicsScene;
         }
 
         /// <summary>SortedRaycastNonAlloc3D in a given physics scene</summary>
