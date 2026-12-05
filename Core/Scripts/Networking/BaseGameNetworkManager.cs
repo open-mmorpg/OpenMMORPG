@@ -177,6 +177,7 @@ namespace MultiplayerARPG
             // Setup character hidding condition
             LiteNetLibIdentity.ForceHideFunctions.Add(IsHideEntity);
             base.Awake();
+            Assets.onObjectDestroy.AddListener(OnHideEntityCacheObjectDestroy);
         }
 
         protected override void OnServerUpdate(LogicUpdater updater)
@@ -208,12 +209,37 @@ namespace MultiplayerARPG
             base.OnDestroy();
             // Remove character hidding condition
             LiteNetLibIdentity.ForceHideFunctions.Remove(IsHideEntity);
+            if (Assets != null)
+                Assets.onObjectDestroy.RemoveListener(OnHideEntityCacheObjectDestroy);
+            _hideEntityCache.Clear();
+        }
+
+        // The AOI calls IsHideEntity for every player/object pair each pass (44k pairs at 200 players);
+        // two TryGetComponent calls per pair cost ~18 ms of a ~36 ms pass, so look each entity up once
+        private readonly Dictionary<LiteNetLibIdentity, BaseGameEntity> _hideEntityCache = new Dictionary<LiteNetLibIdentity, BaseGameEntity>();
+
+        private BaseGameEntity GetHideEntity(LiteNetLibIdentity identity)
+        {
+            if (!_hideEntityCache.TryGetValue(identity, out BaseGameEntity entity))
+            {
+                identity.TryGetComponent(out entity);
+                _hideEntityCache[identity] = entity;
+            }
+            return entity;
+        }
+
+        private void OnHideEntityCacheObjectDestroy(LiteNetLibIdentity identity)
+        {
+            _hideEntityCache.Remove(identity);
         }
 
         protected bool IsHideEntity(LiteNetLibIdentity mustHideThis, LiteNetLibIdentity fromThis)
         {
-            if (!mustHideThis.TryGetComponent(out BaseGameEntity mustHideThisEntity) ||
-                !fromThis.TryGetComponent(out BaseGameEntity fromThisEntity))
+            BaseGameEntity mustHideThisEntity = GetHideEntity(mustHideThis);
+            if (mustHideThisEntity == null)
+                return false;
+            BaseGameEntity fromThisEntity = GetHideEntity(fromThis);
+            if (fromThisEntity == null)
                 return false;
             return mustHideThisEntity.IsHideFrom(fromThisEntity);
         }
