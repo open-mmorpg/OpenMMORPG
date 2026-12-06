@@ -11,7 +11,8 @@ namespace MultiplayerARPG
         public float seekAngle = 360f;
         public float seekDamping = 10f;
 
-        private PhysicFunctions _physicFunctions = new PhysicFunctions(32);
+        private PhysicFunctions _ownedPhysicFunctions;
+        private PhysicFunctions _physicFunctions => _ownedPhysicFunctions ??= new PhysicFunctions(32, this);
 
         public override void ManagedUpdate()
         {

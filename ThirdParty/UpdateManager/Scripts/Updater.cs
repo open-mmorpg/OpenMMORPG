@@ -1,4 +1,7 @@
 using System.Collections.Generic;
+#if ENABLE_PROFILER
+using Unity.Profiling;
+#endif
 using UnityEngine;
 
 namespace Insthync.ManagedUpdating
@@ -8,6 +11,23 @@ namespace Insthync.ManagedUpdating
         private readonly List<IManagedUpdate> _updates = new();
         private readonly List<IManagedLateUpdate> _lateUpdates = new();
         private readonly List<IManagedFixedUpdate> _fixedUpdates = new();
+#if ENABLE_PROFILER
+        // One marker per concrete type and loop, so the profiler shows which component types cost time
+        private static readonly Dictionary<System.Type, ProfilerMarker> s_updateMarkers = new();
+        private static readonly Dictionary<System.Type, ProfilerMarker> s_lateUpdateMarkers = new();
+        private static readonly Dictionary<System.Type, ProfilerMarker> s_fixedUpdateMarkers = new();
+
+        private static ProfilerMarker GetMarker(Dictionary<System.Type, ProfilerMarker> markers, object item, string suffix)
+        {
+            System.Type type = item.GetType();
+            if (!markers.TryGetValue(type, out ProfilerMarker marker))
+            {
+                marker = new ProfilerMarker(type.Name + suffix);
+                markers[type] = marker;
+            }
+            return marker;
+        }
+#endif
 
         public void Register(IManagedUpdateBase item)
         {
@@ -51,6 +71,9 @@ namespace Insthync.ManagedUpdating
                 }
                 try
                 {
+#if ENABLE_PROFILER
+                    using (GetMarker(s_updateMarkers, _updates[i], ".ManagedUpdate").Auto())
+#endif
                     _updates[i].ManagedUpdate();
                 }
                 catch
@@ -75,6 +98,9 @@ namespace Insthync.ManagedUpdating
                 }
                 try
                 {
+#if ENABLE_PROFILER
+                    using (GetMarker(s_lateUpdateMarkers, _lateUpdates[i], ".ManagedLateUpdate").Auto())
+#endif
                     _lateUpdates[i].ManagedLateUpdate();
                 }
                 catch
@@ -99,6 +125,9 @@ namespace Insthync.ManagedUpdating
                 }
                 try
                 {
+#if ENABLE_PROFILER
+                    using (GetMarker(s_fixedUpdateMarkers, _fixedUpdates[i], ".ManagedFixedUpdate").Auto())
+#endif
                     _fixedUpdates[i].ManagedFixedUpdate();
                 }
                 catch

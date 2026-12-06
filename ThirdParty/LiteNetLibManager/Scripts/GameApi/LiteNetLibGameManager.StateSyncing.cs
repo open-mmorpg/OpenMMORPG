@@ -20,9 +20,11 @@ namespace LiteNetLibManager
         protected readonly List<LiteNetLibSyncElement> _sendableServerSyncElements = new List<LiteNetLibSyncElement>();
         protected readonly NetDataWriter _gameStatesWriter = new NetDataWriter(true, 1024);
         protected readonly NetDataWriter _syncElementWriter = new NetDataWriter(true, 1024);
+        private readonly NetDataWriter _syncWriteCache = new NetDataWriter(true, 4096);
+        private int _syncWriteGeneration;
+        private bool _useSyncWriteCache;
         protected readonly List<PendingRpcData> _pendingRpcs = new List<PendingRpcData>();
         protected int _pendingRpcBytes;
-        protected float _latestServerBaseLineSyncTime = 0f;
 
         protected void QueuePendingRpc(LiteNetLibElementInfo info, NetDataReader reader, double now)
         {
@@ -87,6 +89,19 @@ namespace LiteNetLibManager
         {
             // Write element info
             writer.PutPackedInt(syncElement.ElementId);
+            // Delta bytes depend only on the element and tick, not the receiver: serialize once per pass
+            if (_useSyncWriteCache && !initial && !fullListSync)
+            {
+                if (syncElement.CachedWriteGeneration != _syncWriteGeneration)
+                {
+                    syncElement.CachedWriteGeneration = _syncWriteGeneration;
+                    syncElement.CachedWriteOffset = _syncWriteCache.Length;
+                    syncElement.WriteSyncData(tick, false, _syncWriteCache);
+                    syncElement.CachedWriteLength = _syncWriteCache.Length - syncElement.CachedWriteOffset;
+                }
+                writer.Put(_syncWriteCache.Data, syncElement.CachedWriteOffset, syncElement.CachedWriteLength);
+                return;
+            }
             if (fullListSync && syncElement is LiteNetLibSyncList syncList)
                 syncList.WriteFullStateAsOperations(writer);
             else
@@ -431,21 +446,29 @@ namespace LiteNetLibManager
         {
             LiteNetLibPlayer tempPlayer;
 
-            float currentTime = Time.unscaledTime;
-            bool syncBaseLine = currentTime - _latestServerBaseLineSyncTime > baseLineSyncInterval;
-            if (syncBaseLine)
-                _latestServerBaseLineSyncTime = currentTime;
+            // Phase 0: interest management and the online-character update use other phases of the same tick clock
+            bool syncBaseLine = LogicUpdater.IsIntervalTick(tick, baseLineSyncInterval, 0.0);
 
-            if (_updatingServerSyncElements.Count > 0)
+            // Drop elements unregistered since the last pass (e.g. despawned identities)
+            CompactServerSyncElements();
+            // Each element's delta bytes are written once per pass and copied to every receiver
+            ++_syncWriteGeneration;
+            _syncWriteCache.Reset();
+            _useSyncWriteCache = true;
+
+            try
             {
-                // Filter which elements can be synced
-                foreach (var playerKvp in Players)
+                s_mkSyncFilter.Begin();
+                // Filter which elements can be synced. Only an identity's subscribers can receive its
+                // elements (base CanSyncFromServer), so visit those instead of every player.
+                foreach (LiteNetLibSyncElement syncElement in _updatingServerSyncElements)
                 {
-                    tempPlayer = playerKvp.Value;
-                    if (!tempPlayer.IsReady)
+                    if (!syncElement.IsRegisteredOnServer || syncElement.Identity == null)
                         continue;
-                    foreach (LiteNetLibSyncElement syncElement in _updatingServerSyncElements)
+                    foreach (long connectionId in syncElement.Identity.Subscribers)
                     {
+                        if (!Players.TryGetValue(connectionId, out tempPlayer) || !tempPlayer.IsReady)
+                            continue;
                         if (!syncElement.CanSyncFromServer(tempPlayer, syncBaseLine))
                             continue;
                         if (syncBaseLine || !syncElement.CanSyncDelta())
@@ -454,26 +477,45 @@ namespace LiteNetLibManager
                             tempPlayer.SyncingDeltaStates.AppendDataSyncState(syncElement);
                     }
                 }
-            }
 
-            foreach (var playerKvp in Players)
-            {
-                tempPlayer = playerKvp.Value;
-                if (!tempPlayer.IsReady)
-                    continue;
-                SyncGameStateToClient(tempPlayer);
-                if (!syncBaseLine)
-                    SyncDeltaDataToClient(tempPlayer);
-            }
+                s_mkSyncFilter.End();
 
-            if (_updatingServerSyncElements.Count > 0)
-            {
-                for (int i = _updatingServerSyncElements.Count - 1; i >= 0; --i)
+                foreach (var playerKvp in Players)
                 {
-                    _updatingServerSyncElements[i].Synced(tick, syncBaseLine);
+                    tempPlayer = playerKvp.Value;
+                    if (!tempPlayer.IsReady)
+                        continue;
+                    s_mkSyncBaseline.Begin();
+                    SyncGameStateToClient(tempPlayer);
+                    s_mkSyncBaseline.End();
+                    if (!syncBaseLine)
+                    {
+                        s_mkSyncDelta.Begin();
+                        SyncDeltaDataToClient(tempPlayer);
+                        s_mkSyncDelta.End();
+                    }
                 }
             }
+            finally
+            {
+                // Bytes cached in this pass go stale once values change after it
+                _useSyncWriteCache = false;
+            }
+
+            s_mkSynced.Begin();
+            for (int i = _updatingServerSyncElements.Count - 1; i >= 0; --i)
+            {
+                if (_updatingServerSyncElements[i].IsRegisteredOnServer)
+                    _updatingServerSyncElements[i].Synced(tick, syncBaseLine);
+            }
+            CompactServerSyncElements();
+            s_mkSynced.End();
         }
+
+        private static readonly Unity.Profiling.ProfilerMarker s_mkSyncFilter = new Unity.Profiling.ProfilerMarker("LNL.Sync.Filter (CanSyncFromServer)");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkSyncBaseline = new Unity.Profiling.ProfilerMarker("LNL.Sync.WriteBaseline");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkSyncDelta = new Unity.Profiling.ProfilerMarker("LNL.Sync.WriteDelta");
+        private static readonly Unity.Profiling.ProfilerMarker s_mkSynced = new Unity.Profiling.ProfilerMarker("LNL.Sync.Synced");
 
         private void ProceedClientGameStateSync(uint tick)
         {
@@ -808,13 +850,42 @@ namespace LiteNetLibManager
 
         internal void RegisterServerSyncElement(LiteNetLibSyncElement syncElement)
         {
-            if (!_updatingServerSyncElements.Contains(syncElement))
-                _updatingServerSyncElements.Add(syncElement);
+            syncElement.IsRegisteredOnServer = true;
+            if (syncElement.IsInServerUpdateList)
+                return;
+            syncElement.IsInServerUpdateList = true;
+            _updatingServerSyncElements.Add(syncElement);
         }
 
         internal void UnregisterServerSyncElement(LiteNetLibSyncElement syncElement)
         {
-            _updatingServerSyncElements.Remove(syncElement);
+            // Only flagged here; CompactServerSyncElements drops it from the list once per sync pass.
+            syncElement.IsRegisteredOnServer = false;
+        }
+
+        private void CompactServerSyncElements()
+        {
+            int count = _updatingServerSyncElements.Count;
+            int write = 0;
+            for (int i = 0; i < count; ++i)
+            {
+                LiteNetLibSyncElement syncElement = _updatingServerSyncElements[i];
+                if (syncElement.IsRegisteredOnServer)
+                    _updatingServerSyncElements[write++] = syncElement;
+                else
+                    syncElement.IsInServerUpdateList = false;
+            }
+            _updatingServerSyncElements.RemoveRange(write, count - write);
+        }
+
+        private void ClearServerSyncElements()
+        {
+            foreach (LiteNetLibSyncElement syncElement in _updatingServerSyncElements)
+            {
+                syncElement.IsRegisteredOnServer = false;
+                syncElement.IsInServerUpdateList = false;
+            }
+            _updatingServerSyncElements.Clear();
         }
 
         internal void RegisterClientSyncElement(LiteNetLibSyncElement syncElement)

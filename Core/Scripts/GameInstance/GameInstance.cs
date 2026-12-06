@@ -581,6 +581,8 @@ namespace MultiplayerARPG
 
         [Header("Server Settings")]
         public bool updateAnimationAtServer = true;
+        [Tooltip("Animation updates per second for entities on a server without a local client (dedicated server). Host and clients still update every frame. 0 = every frame")]
+        public float serverAnimationUpdateRate = 15f;
 
         [Header("Player Configs")]
         public int minCharacterNameLength = 2;

@@ -11,6 +11,7 @@ namespace MultiplayerARPG
     public static class EntityMovementFunctions
     {
         internal const int FIND_GROUND_HIT_ARRAY_LENGTH = 16;
+        private static readonly List<EntityMovementForceApplier> s_clientReadForces = new List<EntityMovementForceApplier>();
         internal static readonly Vector3[] s_changePoseRaycastOffsets = new Vector3[]
         {
             Vector3.zero,
@@ -174,6 +175,16 @@ namespace MultiplayerARPG
                 position = reader.GetQuantizedPosition(DefaultGridManagerComponent.Instance.CellSize);
                 // Angle is byte-compressed by GridUtility.CompressAngle in MovementJob
                 yAngle = DecompressAngle(reader.GetByte());
+                // Packed count, mirrors WriteEntityServerState
+                uint forceCount = reader.GetPackedUInt();
+                if (forceCount > ushort.MaxValue)
+                    throw new System.InvalidOperationException($"Invalid force applier count: {forceCount}");
+                // Reused for every read, so callers must copy it before any await (they AddRange it synchronously)
+                movementForceAppliers = s_clientReadForces;
+                movementForceAppliers.Clear();
+                for (uint i = 0; i < forceCount; ++i)
+                    movementForceAppliers.Add(reader.GetValue<EntityMovementForceApplier>());
+                return;
             }
             else
             {
@@ -247,7 +258,7 @@ namespace MultiplayerARPG
             {
                 Vector3 origin = (s_changePoseRaycastOffsets[i] * radius * (transform.lossyScale.x + transform.lossyScale.z) * 0.5f) + transform.position;
                 RaycastHit[] findGroundRaycastHits = ArrayPool<RaycastHit>.Shared.Rent(FIND_GROUND_HIT_ARRAY_LENGTH);
-                int hitCount = Physics.RaycastNonAlloc(
+                int hitCount = PhysicUtils.SceneOf(transform).Raycast(
                     origin, Vector3.up,
                     findGroundRaycastHits, height * transform.lossyScale.y,
                     layerMask, QueryTriggerInteraction.Ignore);
@@ -284,7 +295,7 @@ namespace MultiplayerARPG
             CalculateCrawlRaycastDegrees(crawlCheckRaycasts, ref crawlRaycastDegrees);
             for (int i = 0; i < crawlCheckRaycasts; ++i)
             {
-                int hitCount = Physics.RaycastNonAlloc(
+                int hitCount = PhysicUtils.SceneOf(transform).Raycast(
                     center, Quaternion.Euler(0f, crawlRaycastDegrees[i], 0f) * transform.forward,
                     findGroundRaycastHits, crawlCheckRadius,
                     GameInstance.Singleton.GetGameEntityGroundDetectionLayerMask(), QueryTriggerInteraction.Ignore);
@@ -319,7 +330,7 @@ namespace MultiplayerARPG
                 float raycastAngle = Vector3.Angle(moveDirection, raycastDirection);
                 if (raycastAngle > 90f)
                     continue;
-                int hitCount = Physics.RaycastNonAlloc(center, raycastDirection, findGroundRaycastHits, crawlCheckRadius, layerMask, QueryTriggerInteraction.Ignore);
+                int hitCount = PhysicUtils.SceneOf(transform).Raycast(center, raycastDirection, findGroundRaycastHits, crawlCheckRadius, layerMask, QueryTriggerInteraction.Ignore);
                 if (hitCount <= 0)
                     continue;
                 for (int j = 0; j < hitCount; ++j)
@@ -352,7 +363,7 @@ namespace MultiplayerARPG
             for (int i = 0; i < s_changePoseRaycastOffsets.Length; ++i)
             {
                 Vector3 origin = (s_changePoseRaycastOffsets[i] * radius * (transform.lossyScale.x + transform.lossyScale.z) * 0.5f) + fromPosition + (Vector3.up * findDistance);
-                int hitCount = Physics.RaycastNonAlloc(
+                int hitCount = PhysicUtils.SceneOf(transform).Raycast(
                     origin, Vector3.down,
                     findGroundRaycastHits, findDistance + 0.5f,
                     layerMask, QueryTriggerInteraction.Ignore);

@@ -12,6 +12,8 @@ namespace Insthync.SpatialPartitioningSystems
     {
         private NativeList<SpatialObject> _spatialObjects;
         private NativeParallelMultiHashMap<int, SpatialObject> _cellToObjects;
+        private NativeList<SpatialQuery> _queries;
+        private NativeStream _queryResults;
 
         private readonly int _gridSizeX;
         private readonly int _gridSizeY;
@@ -46,6 +48,7 @@ namespace Insthync.SpatialPartitioningSystems
 
             _spatialObjects = new NativeList<SpatialObject>(1024, Allocator.Persistent);
             _cellToObjects = new NativeParallelMultiHashMap<int, SpatialObject>(Mathf.Max(1, maxObjects), Allocator.Persistent);
+            _queries = new NativeList<SpatialQuery>(1024, Allocator.Persistent);
         }
 
         public void Dispose()
@@ -56,6 +59,12 @@ namespace Insthync.SpatialPartitioningSystems
 
             if (_cellToObjects.IsCreated)
                 _cellToObjects.Dispose();
+
+            if (_queries.IsCreated)
+                _queries.Dispose();
+
+            if (_queryResults.IsCreated)
+                _queryResults.Dispose();
         }
 
         public void ClearObjects()
@@ -117,13 +126,41 @@ namespace Insthync.SpatialPartitioningSystems
             _jobHandle.Complete();
         }
 
-        public JobHandle QuerySphere(Vector3 position, float radius, NativeList<SpatialObject> results)
+        public void ClearQueries()
         {
-            var queryJob = new QuerySphereJob
+            Complete();
+            _queries.Clear();
+        }
+
+        /// <summary>Adds a sphere query to the next ScheduleQueries; returns its index in the results</summary>
+        public int AddSphereQuery(Vector3 center, float radius)
+        {
+            _queries.Add(new SpatialQuery() { Shape = SpatialObjectShape.Sphere, Center = center, Radius = radius });
+            return _queries.Length - 1;
+        }
+
+        /// <summary>Adds a box query to the next ScheduleQueries; returns its index in the results</summary>
+        public int AddBoxQuery(Vector3 center, Vector3 extents)
+        {
+            _queries.Add(new SpatialQuery() { Shape = SpatialObjectShape.Box, Center = center, Extents = extents });
+            return _queries.Length - 1;
+        }
+
+        /// <summary>
+        /// Runs every added query in one job, after the grid update. Read the results with GetQueryResults.
+        /// </summary>
+        public JobHandle ScheduleQueries()
+        {
+            // The previous pass's results were completed by ClearObjects or ClearQueries
+            if (_queryResults.IsCreated)
+                _queryResults.Dispose();
+            _queryResults = new NativeStream(Math.Max(1, _queries.Length), Allocator.Persistent);
+
+            var queryJob = new QueryJob
             {
                 CellToObjects = _cellToObjects,
-                QueryCenter = position,
-                QueryRadius = radius,
+                Queries = _queries.AsArray(),
+                Results = _queryResults.AsWriter(),
                 CellSize = _cellSize,
                 WorldMin = _worldMin,
                 GridSizeX = _gridSizeX,
@@ -132,35 +169,20 @@ namespace Insthync.SpatialPartitioningSystems
                 DisableXAxis = _disableXAxis,
                 DisableYAxis = _disableYAxis,
                 DisableZAxis = _disableZAxis,
-                Results = results,
             };
 
-            JobHandle queryHandle = queryJob.Schedule(_updateHandle);
+            JobHandle queryHandle = queryJob.Schedule(_queries.Length, 16, _updateHandle);
             _jobHandle = JobHandle.CombineDependencies(_jobHandle, queryHandle);
             return _jobHandle;
         }
 
-        public JobHandle QueryBox(Vector3 center, Vector3 extents, NativeList<SpatialObject> results)
+        /// <summary>
+        /// The ids found by each query, by the index AddSphereQuery or AddBoxQuery returned. Completes the jobs.
+        /// </summary>
+        public NativeStream.Reader GetQueryResults()
         {
-            var queryJob = new QueryBoxJob
-            {
-                CellToObjects = _cellToObjects,
-                QueryCenter = center,
-                QueryExtents = extents,
-                CellSize = _cellSize,
-                WorldMin = _worldMin,
-                GridSizeX = _gridSizeX,
-                GridSizeY = _gridSizeY,
-                GridSizeZ = _gridSizeZ,
-                DisableXAxis = _disableXAxis,
-                DisableYAxis = _disableYAxis,
-                DisableZAxis = _disableZAxis,
-                Results = results,
-            };
-
-            JobHandle queryHandle = queryJob.Schedule(_updateHandle);
-            _jobHandle = JobHandle.CombineDependencies(_jobHandle, queryHandle);
-            return _jobHandle;
+            Complete();
+            return _queryResults.AsReader();
         }
     }
 }

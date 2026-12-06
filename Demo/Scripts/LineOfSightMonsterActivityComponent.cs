@@ -156,7 +156,7 @@ namespace MultiplayerARPG
             if (Vector3.Distance(eye, chest) <= hearingRange)
                 return true;
             int mask = CurrentGameInstance.GetAttackObstacleLayerMask() | CurrentGameInstance.buildingLayer.Mask;
-            return !Physics.Linecast(eye, chest, mask, QueryTriggerInteraction.Ignore);
+            return !PhysicUtils.SceneOf(this).Raycast(eye, (chest - eye).normalized, Vector3.Distance(eye, chest), mask, QueryTriggerInteraction.Ignore);
         }
     }
 }

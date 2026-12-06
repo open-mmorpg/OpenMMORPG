@@ -140,6 +140,11 @@ namespace MultiplayerARPG
             Manager.Server.SendUpdateSocialMember(connectionId, GameNetworkingConsts.UpdatePartyMember, id, member);
         }
 
+        public void SendUpdatePartyMembers(long connectionId, int id, List<SocialCharacterData> members)
+        {
+            Manager.Server.SendUpdateSocialMembers(connectionId, GameNetworkingConsts.UpdatePartyMember, id, members);
+        }
+
         public void SendRemovePartyMember(long connectionId, int id, string characterId)
         {
             Manager.Server.SendRemoveSocialMember(connectionId, GameNetworkingConsts.UpdatePartyMember, id, characterId);
@@ -194,6 +199,11 @@ namespace MultiplayerARPG
         public void SendUpdateGuildMember(long connectionId, int id, SocialCharacterData member)
         {
             Manager.Server.SendUpdateSocialMember(connectionId, GameNetworkingConsts.UpdateGuildMember, id, member);
+        }
+
+        public void SendUpdateGuildMembers(long connectionId, int id, List<SocialCharacterData> members)
+        {
+            Manager.Server.SendUpdateSocialMembers(connectionId, GameNetworkingConsts.UpdateGuildMember, id, members);
         }
 
         public void SendRemoveGuildMember(long connectionId, int id, string characterId)

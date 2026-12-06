@@ -56,9 +56,16 @@ namespace MultiplayerARPG
     [System.Serializable]
     public class SyncFieldAimPosition : LiteNetLibSyncField<AimPosition>
     {
+        // Below this the server's hit resolution can't tell the difference, so it isn't resent every tick
+        public const float POSITION_SYNC_DEADBAND_SQR = 0.01f * 0.01f;
+
         protected override bool IsValueChanged(AimPosition oldValue, AimPosition newValue)
         {
-            return true;
+            return oldValue.type != newValue.type ||
+                (oldValue.position - newValue.position).sqrMagnitude > POSITION_SYNC_DEADBAND_SQR ||
+                oldValue.direction.x != newValue.direction.x ||
+                oldValue.direction.y != newValue.direction.y ||
+                oldValue.direction.z != newValue.direction.z;
         }
     }
 }

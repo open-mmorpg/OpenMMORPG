@@ -72,6 +72,9 @@ namespace MultiplayerARPG
                 PlayFx();
         }
 
+        /// <summary>Fired after Setup, with the instigator (e.g. to place the object in the instigator's physics scene)</summary>
+        public static System.Action<BaseDamageEntity, EntityInfo> onSetup;
+
         /// <summary>
         /// Setup this component data
         /// </summary>
@@ -104,6 +107,7 @@ namespace MultiplayerARPG
             _skill = skill;
             _skillLevel = skillLevel;
             _hitRegisterData = hitRegisterData;
+            onSetup?.Invoke(this, instigator);
         }
 
         public virtual void ApplyDamageTo(DamageableHitBox target)

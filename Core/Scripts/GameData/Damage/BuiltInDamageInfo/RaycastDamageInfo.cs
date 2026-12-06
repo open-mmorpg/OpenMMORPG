@@ -106,7 +106,7 @@ namespace MultiplayerARPG
             {
                 case DimensionType.Dimension3D:
                     tempWallHits = ArrayPool<RaycastHit>.Shared.Rent(pierceThroughEntities + 1);
-                    rayCastCount = PhysicUtils.SortedRaycastNonAlloc3D(new Ray(hitData.Origin, hitData.Direction), tempWallHits, Vector3.Distance(hitData.Origin, hitData.HitOrigin), layerMask, QueryTriggerInteraction.Ignore);
+                    rayCastCount = PhysicUtils.SceneOf(hitValidateData.Attacker).SortedRaycastNonAlloc3D(hitData.Origin, hitData.Direction, tempWallHits, Vector3.Distance(hitData.Origin, hitData.HitOrigin), layerMask, QueryTriggerInteraction.Ignore);
                     for (int i = 0; i < rayCastCount; ++i)
                     {
                         tempGameObject = tempWallHits[i].collider.gameObject;

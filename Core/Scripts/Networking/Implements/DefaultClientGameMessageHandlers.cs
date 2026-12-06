@@ -88,7 +88,16 @@ namespace MultiplayerARPG
             UpdateSocialMemberMessage updateMessage = messageHandler.ReadMessage<UpdateSocialMemberMessage>();
             if (GameInstance.JoinedParty != null)
                 GameInstance.JoinedParty.UpdateSocialGroupMember(updateMessage);
-            ClientPartyActions.NotifyPartyMemberUpdated(updateMessage.type, updateMessage.socialId, updateMessage.character);
+            if (updateMessage.type == UpdateSocialMemberMessage.UpdateType.UpdateMany)
+            {
+                // Listeners know the single-member update types only
+                foreach (SocialCharacterData character in updateMessage.characters)
+                    ClientPartyActions.NotifyPartyMemberUpdated(UpdateSocialMemberMessage.UpdateType.Update, updateMessage.socialId, character);
+            }
+            else
+            {
+                ClientPartyActions.NotifyPartyMemberUpdated(updateMessage.type, updateMessage.socialId, updateMessage.character);
+            }
             ClientPartyActions.NotifyPartyUpdated(UpdatePartyMessage.UpdateType.Member, GameInstance.JoinedParty);
         }
 
@@ -122,7 +131,16 @@ namespace MultiplayerARPG
             UpdateSocialMemberMessage updateMessage = messageHandler.ReadMessage<UpdateSocialMemberMessage>();
             if (GameInstance.JoinedGuild != null)
                 GameInstance.JoinedGuild.UpdateSocialGroupMember(updateMessage);
-            ClientGuildActions.NotifyGuildMemberUpdated(updateMessage.type, updateMessage.socialId, updateMessage.character);
+            if (updateMessage.type == UpdateSocialMemberMessage.UpdateType.UpdateMany)
+            {
+                // Listeners know the single-member update types only
+                foreach (SocialCharacterData character in updateMessage.characters)
+                    ClientGuildActions.NotifyGuildMemberUpdated(UpdateSocialMemberMessage.UpdateType.Update, updateMessage.socialId, character);
+            }
+            else
+            {
+                ClientGuildActions.NotifyGuildMemberUpdated(updateMessage.type, updateMessage.socialId, updateMessage.character);
+            }
             ClientGuildActions.NotifyGuildUpdated(UpdateGuildMessage.UpdateType.Member, GameInstance.JoinedGuild);
         }
 

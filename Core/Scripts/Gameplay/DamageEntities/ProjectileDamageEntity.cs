@@ -167,13 +167,13 @@ namespace MultiplayerARPG
             switch (hitDetectionMode)
             {
                 case HitDetectionMode.Raycast:
-                    hitCount = Physics.RaycastNonAlloc(_previousPosition.Value, dir, _hits3D, dist, layerMask, QueryTriggerInteraction.Collide);
+                    hitCount = PhysicUtils.SceneOf(this).Raycast(_previousPosition.Value, dir, _hits3D, dist, layerMask, QueryTriggerInteraction.Collide);
                     break;
                 case HitDetectionMode.SphereCast:
-                    hitCount = Physics.SphereCastNonAlloc(_previousPosition.Value, sphereCastRadius, dir, _hits3D, dist, layerMask, QueryTriggerInteraction.Collide);
+                    hitCount = PhysicUtils.SceneOf(this).SphereCast(_previousPosition.Value, sphereCastRadius, dir, _hits3D, dist, layerMask, QueryTriggerInteraction.Collide);
                     break;
                 case HitDetectionMode.BoxCast:
-                    hitCount = Physics.BoxCastNonAlloc(_previousPosition.Value, boxCastSize * 0.5f, dir, _hits3D, CacheTransform.rotation, dist, layerMask, QueryTriggerInteraction.Collide);
+                    hitCount = PhysicUtils.SceneOf(this).BoxCast(_previousPosition.Value, boxCastSize * 0.5f, dir, _hits3D, CacheTransform.rotation, dist, layerMask, QueryTriggerInteraction.Collide);
                     break;
             }
 

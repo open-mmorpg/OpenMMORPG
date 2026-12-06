@@ -1,4 +1,5 @@
 ﻿using LiteNetLib.Utils;
+using System.Collections.Generic;
 
 namespace MultiplayerARPG
 {
@@ -11,10 +12,14 @@ namespace MultiplayerARPG
             Update,
             Remove,
             Clear,
+            // Several members' updates in one packet
+            UpdateMany,
         }
         public UpdateType type;
         public int socialId;
         public SocialCharacterData character;
+        // For UpdateMany only
+        public List<SocialCharacterData> characters;
 
         public void Deserialize(NetDataReader reader)
         {
@@ -29,6 +34,15 @@ namespace MultiplayerARPG
                     break;
                 case UpdateType.Remove:
                     character.id = reader.GetString();
+                    break;
+                case UpdateType.UpdateMany:
+                    int count = reader.GetPackedInt();
+                    // The count comes from the packet: bound it before allocating
+                    if (count < 0 || count > ushort.MaxValue)
+                        throw new System.InvalidOperationException($"Invalid social member count: {count}");
+                    characters = new List<SocialCharacterData>(count);
+                    for (int i = 0; i < count; ++i)
+                        characters.Add(reader.Get<SocialCharacterData>());
                     break;
             }
         }
@@ -46,6 +60,12 @@ namespace MultiplayerARPG
                     break;
                 case UpdateType.Remove:
                     writer.Put(character.id);
+                    break;
+                case UpdateType.UpdateMany:
+                    int count = characters == null ? 0 : characters.Count;
+                    writer.PutPackedInt(count);
+                    for (int i = 0; i < count; ++i)
+                        writer.Put(characters[i]);
                     break;
             }
         }

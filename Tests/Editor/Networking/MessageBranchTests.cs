@@ -123,6 +123,7 @@ namespace OpenMMORPG.Tests
         [TestCase(UpdateSocialMemberMessage.UpdateType.Update, "character")]
         [TestCase(UpdateSocialMemberMessage.UpdateType.Remove, "character.id")]
         [TestCase(UpdateSocialMemberMessage.UpdateType.Clear, "")]
+        [TestCase(UpdateSocialMemberMessage.UpdateType.UpdateMany, "characters")]
         public void ASocialMemberUpdateSendsTheFieldsOfItsType(UpdateSocialMemberMessage.UpdateType type, string sent)
         {
             AssertBranch<UpdateSocialMemberMessage>("type", type, "socialId, " + sent);

@@ -167,7 +167,7 @@ namespace MultiplayerARPG
             }
             else
             {
-                int hitCount = Physics.OverlapSphereNonAlloc(position, entity.ColliderDetectionRadius, _overlaps3D);
+                int hitCount = PhysicUtils.SceneOf(this).OverlapSphere(position, entity.ColliderDetectionRadius, _overlaps3D, Physics.AllLayers, QueryTriggerInteraction.UseGlobal);
                 for (int i = 0; i < hitCount; ++i)
                 {
                     Collider overlap = _overlaps3D[i];

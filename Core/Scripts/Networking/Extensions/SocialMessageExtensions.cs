@@ -47,6 +47,16 @@ namespace MultiplayerARPG
             client.SendPacket(SOCIAL_MSG_DATA_CHANNEL, DeliveryMethod.ReliableOrdered, msgType, (writer) => writer.Put(MakeUpdateSocialMember(id, member)));
         }
 
+        public static void SendUpdateSocialMembers(this LiteNetLibManager.LiteNetLibServer server, long connectionId, ushort msgType, int id, List<SocialCharacterData> members)
+        {
+            server.SendPacket(connectionId, SOCIAL_MSG_DATA_CHANNEL, DeliveryMethod.ReliableOrdered, msgType, (writer) => writer.Put(new UpdateSocialMemberMessage()
+            {
+                type = UpdateSocialMemberMessage.UpdateType.UpdateMany,
+                socialId = id,
+                characters = members,
+            }));
+        }
+
         public static UpdateSocialMemberMessage MakeRemoveSocialMember(int id, string characterId)
         {
             return new UpdateSocialMemberMessage()

@@ -70,6 +70,15 @@ namespace MultiplayerARPG
     [System.Serializable]
     public class SyncListCharacterBuff : LiteNetLibSyncList<CharacterBuff>
     {
+        /// <summary>
+        /// Changes an item locally: no operation is sent and onOperation is not raised.
+        /// For values every peer counts down itself. New subscribers still get it in their initial state.
+        /// </summary>
+        public void SetWithoutSync(int index, CharacterBuff value)
+        {
+            _list[index] = value;
+        }
+
         protected override CharacterBuff DeserializeValueForSetOrDirty(int index, NetDataReader reader)
         {
             CharacterBuff result = this[index];

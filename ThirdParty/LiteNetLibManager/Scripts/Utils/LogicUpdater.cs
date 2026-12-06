@@ -109,6 +109,20 @@ namespace LiteNetLibManager
             }
         }
 
+        /// <summary>
+        /// True on one tick per interval. Timers with the same interval but different phases (0-1) never land on the same tick.
+        /// </summary>
+        public bool IsIntervalTick(uint tick, double interval, double phase)
+        {
+            double ticks = System.Math.Round(interval / DeltaTime);
+            if (ticks <= 1)
+                return true;
+            if (ticks > uint.MaxValue)
+                return false;
+            uint count = (uint)ticks;
+            return tick % count == (uint)(phase * count) % count;
+        }
+
         public static uint TimeToTick(long milliseconds, double deltaTime)
         {
             return (uint)(milliseconds / 1000 / deltaTime);

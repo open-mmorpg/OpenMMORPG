@@ -68,6 +68,9 @@ namespace MultiplayerARPG
                 PlayFx();
         }
 
+        /// <summary>Fired after Setup, with the buff applier (e.g. to place the object in the applier's physics scene)</summary>
+        public static System.Action<BaseBuffEntity, EntityInfo> onSetup;
+
         public virtual void Setup(
             EntityInfo buffApplier,
             BaseSkill skill,
@@ -75,6 +78,7 @@ namespace MultiplayerARPG
             bool applyBuffToEveryone)
         {
             _buffApplier = buffApplier;
+            onSetup?.Invoke(this, buffApplier);
             _skill = skill;
             _skillLevel = skillLevel;
             _applyBuffToEveryone = applyBuffToEveryone;

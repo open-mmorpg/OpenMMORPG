@@ -71,6 +71,7 @@ namespace OpenMMORPG.Tests
             { typeof(CentralServerPeerInfo), Wire.NotWritten, "the receiving server's own connection id for the peer, set when it registers; not meaningful on the other side", "connectionId" },
             { typeof(CentralUserPeerInfo), Wire.NotWritten, "the receiving server's own connection id for the peer, set when it registers; not meaningful on the other side", "connectionId" },
             { typeof(Mail), Wire.Altered, "sent as text (CharacterDataExtensions.WriteItems), which drops items missing from the game data and gives each item a new id; with the item registered they survive, see MailSerializationTests", "Items" },
+            { typeof(UpdateSocialMemberMessage), Wire.NotWritten, BranchOnly, "characters" },
             { typeof(UpdateGuildMessage), Wire.NotWritten, BranchOnly, "guildName", "guildMessage", "guildRole", "guildRoleData", "level", "exp", "skillPoint", "gold", "score", "options", "autoAcceptRequests", "rank", "dataId" },
             { typeof(ResponseCharactersMessage), Wire.NotWritten, CharacterSelectList, "CurrentPosition", "CurrentRotation", "RespawnMapName", "RespawnPosition", "Buffs", "SkillUsages", "NonEquipItems", "Summons", "Hotkeys", "Quests", "ServerBools", "ServerInts", "ServerFloats", "PrivateBools", "PrivateInts", "PrivateFloats" },
         };
