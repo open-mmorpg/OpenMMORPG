@@ -14,11 +14,18 @@ using UnityEngine.ResourceManagement.ResourceProviders;
 using UnityEngine.SceneManagement;
 using UnityEngine.Networking;
 using System.IO;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Insthync.AddressableAssetTools
 {
+    [AutoStaticsCleanup]
     public partial class AddressableAssetDownloadManager : MonoBehaviour
     {
+        // Warmed shader variant collections stay loaded for the app lifetime: releasing one can unload its shaders
+        // (and their compiled programs) when no loaded content uses them yet, which undoes the warm up.
+        private static readonly Dictionary<object, AsyncOperationHandle<ShaderVariantCollection>> s_warmedShaderVariantCollections =
+            new Dictionary<object, AsyncOperationHandle<ShaderVariantCollection>>();
+
         public string remoteConfigUrl;
         public string cachedClientConfigFileName = "cachedAddressableConfig.json";
         public AssetReferenceDownloadManagerSettings settingsAssetReference;
@@ -312,8 +319,15 @@ namespace Insthync.AddressableAssetTools
                         continue;
                     }
                     object runtimeKey = svcRef.RuntimeKey;
+                    if (s_warmedShaderVariantCollections.ContainsKey(runtimeKey))
+                    {
+                        // Loading its AssetReference again would fail while the first load is retained
+                        Debug.Log($"Shader variant collection {runtimeKey} is already warmed up");
+                        continue;
+                    }
                     Debug.Log($"Warming up shader variant collection {runtimeKey}");
                     AsyncOperationHandle<ShaderVariantCollection> loadSvcOp = svcRef.LoadAssetAsync<ShaderVariantCollection>();
+                    bool retained = false;
                     try
                     {
                         ShaderVariantCollection svc = await loadSvcOp.Task;
@@ -327,6 +341,8 @@ namespace Insthync.AddressableAssetTools
 #pragma warning disable CS0618
                         svc.WarmUp();
 #pragma warning restore CS0618
+                        s_warmedShaderVariantCollections[runtimeKey] = loadSvcOp;
+                        retained = true;
                         Debug.Log($"Warmed up shader variant collection {svc.name}");
                     }
                     catch (System.Exception ex)
@@ -335,7 +351,7 @@ namespace Insthync.AddressableAssetTools
                     }
                     finally
                     {
-                        if (loadSvcOp.IsValid())
+                        if (!retained && loadSvcOp.IsValid())
                             Addressables.Release(loadSvcOp);
                     }
                 }
