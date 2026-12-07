@@ -22,6 +22,10 @@ namespace MultiplayerARPG
             UpdateOwningCharacterData();
             if (!GameInstance.PlayingCharacterEntity) return;
             GameInstance.PlayingCharacterEntity.onNonEquipItemsOperation += OnNonEquipItemsOperation;
+            // The represent entries (gold, exp, currencies) are built from these values, so the list must be rebuilt when they change too
+            GameInstance.PlayingCharacterEntity.onGoldChange += OnGoldChange;
+            GameInstance.PlayingCharacterEntity.onExpChange += OnExpChange;
+            GameInstance.PlayingCharacterEntity.onCurrenciesOperation += OnCurrenciesOperation;
         }
 
         protected override void OnDisable()
@@ -29,6 +33,9 @@ namespace MultiplayerARPG
             base.OnDisable();
             if (!GameInstance.PlayingCharacterEntity) return;
             GameInstance.PlayingCharacterEntity.onNonEquipItemsOperation -= OnNonEquipItemsOperation;
+            GameInstance.PlayingCharacterEntity.onGoldChange -= OnGoldChange;
+            GameInstance.PlayingCharacterEntity.onExpChange -= OnExpChange;
+            GameInstance.PlayingCharacterEntity.onCurrenciesOperation -= OnCurrenciesOperation;
         }
 
         protected override void OnDestroy()
@@ -40,6 +47,24 @@ namespace MultiplayerARPG
         private void OnNonEquipItemsOperation(LiteNetLibSyncListOp operation, int index, CharacterItem oldItem, CharacterItem newItem)
         {
             UpdateOwningCharacterData();
+        }
+
+        private void OnGoldChange(BaseCharacterEntity target, int oldValue, int newValue)
+        {
+            if (showRepresentGold)
+                UpdateOwningCharacterData();
+        }
+
+        private void OnExpChange(BaseCharacterEntity target, int oldValue, int newValue)
+        {
+            if (showRepresentExp)
+                UpdateOwningCharacterData();
+        }
+
+        private void OnCurrenciesOperation(LiteNetLibSyncListOp operation, int index, CharacterCurrency oldItem, CharacterCurrency newItem)
+        {
+            if (showRepresentCurrencies)
+                UpdateOwningCharacterData();
         }
 
         public void UpdateOwningCharacterData()
