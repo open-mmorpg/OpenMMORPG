@@ -37,8 +37,30 @@ namespace MultiplayerARPG
         {
             get { return CacheNavMeshAgent.stoppingDistance; }
         }
-        public MovementState MovementState { get; protected set; }
-        public ExtraMovementState ExtraMovementState { get; protected set; }
+        private MovementState _movementState;
+        public MovementState MovementState
+        {
+            get { return _movementState; }
+            protected set
+            {
+                if (_movementState == value)
+                    return;
+                _movementState = value;
+                MarkMovementStatesChanged();
+            }
+        }
+        private ExtraMovementState _extraMovementState;
+        public ExtraMovementState ExtraMovementState
+        {
+            get { return _extraMovementState; }
+            protected set
+            {
+                if (_extraMovementState == value)
+                    return;
+                _extraMovementState = value;
+                MarkMovementStatesChanged();
+            }
+        }
         public DirectionVector2 Direction2D { get { return Vector2.down; } set { } }
         public float CurrentMoveSpeed { get { return CacheNavMeshAgent.isStopped ? 0f : CacheNavMeshAgent.speed; } }
 
@@ -129,6 +151,16 @@ namespace MultiplayerARPG
         public bool CanSimulateMovement()
         {
             return Entity.IsOwnerClientOrOwnedByServer;
+        }
+
+        /// <summary>
+        /// The states are sent with the transform, which only sends when it moves or turns, so a state change in place
+        /// (crouching, crawling, landing) has to ask for a send
+        /// </summary>
+        protected void MarkMovementStatesChanged()
+        {
+            if (NetworkedTransform != null)
+                NetworkedTransform.MarkExtraDataChanged();
         }
 
         protected void NetworkedTransform_onWriteSyncBuffer(NetDataWriter writer, uint tick)
