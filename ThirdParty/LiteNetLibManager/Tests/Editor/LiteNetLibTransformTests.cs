@@ -301,5 +301,43 @@ namespace LiteNetLibManager.Tests
             }
             CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, field.Value[1].Extra);
         }
+
+        [Test]
+        public void MarkedExtraData_IsSentOnTheNextTickWithoutMovement()
+        {
+            var managerObject = new GameObject("transform extra data manager");
+            var entityObject = new GameObject("transform extra data entity");
+            try
+            {
+                var manager = managerObject.AddComponent<GameManagerHarness>();
+                manager.InitializeForTest();
+                var identity = entityObject.AddComponent<LiteNetLibIdentity>();
+                var networkTransform = entityObject.AddComponent<LiteNetLibTransform>();
+                typeof(LiteNetLibIdentity).GetProperty("Manager").SetValue(identity, manager);
+                networkTransform.Setup(0);
+                networkTransform.OnIdentityInitialize();
+                manager.UseServerTransportForTest(new RecordingGameTransport());
+                manager.EnableServerForTest();
+                int writes = 0;
+                networkTransform.onWriteSyncBuffer += (writer, tick) => ++writes;
+                var tick = typeof(LiteNetLibTransform).GetMethod("LogicUpdater_OnTick", PrivateInstance);
+                object[] tickArgs = { manager.LogicUpdater };
+
+                tick.Invoke(networkTransform, tickArgs);
+                Assert.AreEqual(0, writes, "A transform which did not move sends nothing");
+
+                networkTransform.MarkExtraDataChanged();
+                tick.Invoke(networkTransform, tickArgs);
+                Assert.AreEqual(1, writes, "Changed extra data is sent although the transform did not move");
+
+                tick.Invoke(networkTransform, tickArgs);
+                Assert.AreEqual(1, writes, "It is sent once per change");
+            }
+            finally
+            {
+                Object.DestroyImmediate(entityObject);
+                Object.DestroyImmediate(managerObject);
+            }
+        }
     }
 }
