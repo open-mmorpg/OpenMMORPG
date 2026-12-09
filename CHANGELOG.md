@@ -13,6 +13,25 @@ unchanged.
   selling to an NPC with the inventory open left the gold entry at the old amount until the
   inventory was reopened. The list is now rebuilt when gold, EXP or currencies change, for each
   `showRepresent*` option that is on.
+- **Simple movement sends states that change in place.** Crouching or crawling in place, or
+  landing without moving, didn't reach other players until the character moved or turned, and a
+  character that stopped could keep the state it had while moving. Both Simple movement types now
+  send a change to either movement state on the next tick.
+- **Recoil keeps its impulse on slow frames.** `FollowCameraControls` returned the recoil target
+  towards zero before the camera followed it, so on a slow frame most of a new impulse was lost,
+  and the follow used `Time.fixedDeltaTime` at any frame rate. Both now decay with the frame's
+  time, so recoil may feel slightly different at the frame rate you are used to.
+- **Mobile joysticks in one toggle group** no longer turn each other on and off until the stack
+  overflows. Un-toggling a joystick that had been dragged into its toggle range turned it on
+  again.
+- **Warmed shader variant collections stay loaded.** The download manager released each one
+  straight after warming it, which could unload the shaders it had just compiled, so the first
+  draw compiled them again.
+
+For custom code:
+
+- `LiteNetLibTransform.MarkExtraDataChanged()` makes the next tick send the transform's
+  `onWriteSyncBuffer` data when it hasn't moved.
 
 ## 1.7.0 (2026-12-06)
 
