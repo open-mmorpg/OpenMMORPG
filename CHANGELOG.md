@@ -3,6 +3,79 @@
 What changed in each release of Open MMORPG, newest first. To update, use
 **Tools > Open MMORPG > Update > Check for Updates**, or import the new package over your project.
 
+## 1.7.1 (2026-12-07)
+
+Includes everything from 1.7.0, whose release is no longer available. Coming from 1.6.9, rebuild
+your servers and clients together: see 1.7.0. Project settings, the demo and the HDRP content are
+unchanged.
+
+- **The inventory's gold entry stays current.** With `showRepresentGold` on, buying from or
+  selling to an NPC with the inventory open left the gold entry at the old amount until the
+  inventory was reopened. The list is now rebuilt when gold, EXP or currencies change, for each
+  `showRepresent*` option that is on.
+
+## 1.7.0 (2026-12-06)
+
+Rebuild your servers and clients together. The buff and cooldown timers, look and aim updates,
+and party and guild member updates send different messages, so a 1.7 server and an older client
+don't work together. Project settings, the demo and the HDRP content are unchanged.
+
+**The map server does about a third less work a frame.** With 48 players in view of each other,
+its main thread went from 13.6 to 9.1 ms a frame with everyone walking, from 15.6 to 10.3 ms in
+combat, and from 13.4 to 7.7 ms with everyone standing still. The server process uses 20–37% less
+CPU and makes 82–90% less garbage, so garbage collection stalls are rare: with 48 players walking,
+frames over budget went from 8.4 a minute to 0.2. Bandwidth to each client is roughly halved while
+players move, and falls 95% when they stand still. These are release builds with 48 bot clients on
+one machine.
+
+- **State sync** checks each changed element only against its subscribers, registers changes in
+  constant time and serializes each change once per pass. RPCs to `All` go to the subscribers and
+  the owner only, serialized once.
+- **Movement** is built once per entity a tick, and each receiver's packets are built in a Burst
+  job. Far and mid-range entities send less often (`farMovementSendEveryNTicks`,
+  `midMovementSendEveryNTicks`), idle ones stop sending apart from a keep-alive, and monsters send
+  unreliable movement every 2nd, 3rd or 4th tick by distance (`monsterNearMovementSendEveryNTicks`
+  and the mid and far fields). Look, aim and pitch
+  changes too small to see are not sent.
+- **Area of interest** runs all queries of a pass in one parallel Burst job, and the hide check
+  looks up each entity once.
+- **Party and guild updates** send only the members that changed, in one packet per group. Party
+  members go out every 2 s and guild members every 3 s. A map server sends a player to the cluster
+  only when their data changed, or every 3 s.
+- **Buff and skill cooldown timers** count down locally on the server and clients, and sync every
+  10 s. A removal is sent at once, and only the server's removal ends a buff on the client.
+- **On a dedicated server**, character animation updates at most 15 times a second, set by
+  `GameInstance.serverAnimationUpdateRate`. Idle grounded characters skip
+  `CharacterController.Move`, with a real move every 0.5 s. Hosts and clients are unchanged.
+- The once-a-second baseline sync, interest management and online-character update run on separate
+  ticks. Received packets are recycled after their handlers run.
+- **Remote characters move more smoothly.** They are interpolated from a buffer of server states,
+  with a delay sized from each one's send rate. They are drawn further behind the server than
+  before: about 130–140 ms for nearby players, up from 70–80 ms, and more for distant ones.
+- **Saves keep changes made while they run.** A change to a character or building made while its
+  save was running was lost. It is now saved on the next pass. A save copies only the parts of a
+  character it writes, once.
+- `[DevExtMethods("ClearData")]` hooks run from `GameInstance.ClearData()`. They never ran, so
+  CashShop's gacha data, for example, wasn't cleared.
+- **The wall check when interacting works.** `DefaultGameplayRule.CanInteractEntity` cast its ray
+  from the character to itself, so walls never blocked anything. It now uses the activation line of
+  sight check, as the server does. Changing a workbench's crafting queue from behind a wall now
+  shows "too far".
+- With `DISABLE_ADDRESSABLES`, a fresh install on Unity 6.0 no longer warns CS1998 in
+  `PlayableCharacterAnimation.cs`.
+
+For custom code:
+
+- Received packets are recycled once their handlers return, so a message handler must read its
+  packet before its first `await`.
+- Physics queries run in the querying object's physics scene. `PhysicFunctions.colliderResolver` and
+  the `onSetup` hooks on buff and damage entities let an addon map colliders and entities between
+  scenes. Without such an addon, nothing changes.
+- The batched party and guild member update has a default implementation, so custom message
+  handlers still compile.
+- `CharacterControllerEntityMovement.onControllerReenabled` is raised when a character's controller
+  is enabled again.
+
 ## 1.6.9 (2026-12-04)
 
 Includes everything from 1.6.0 to 1.6.8. The 1.6.8 release was withdrawn to add this changelog,
