@@ -3,7 +3,7 @@
 What changed in each release of Open MMORPG, newest first. To update, use
 **Tools > Open MMORPG > Update > Check for Updates**, or import the new package over your project.
 
-## 1.7.1 (2026-12-07)
+## 1.7.2 (2026-12-08)
 
 Includes everything from 1.7.0, whose release is no longer available. Coming from 1.6.9, rebuild
 your servers and clients together: see 1.7.0. Project settings, the demo and the HDRP content are
