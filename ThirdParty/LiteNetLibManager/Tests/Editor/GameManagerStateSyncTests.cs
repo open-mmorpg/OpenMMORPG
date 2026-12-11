@@ -633,6 +633,78 @@ namespace LiteNetLibManager.Tests
             }
         }
 
+        private static void ReceiveClientState(GameManagerHarness manager, long connectionId, uint tick, uint objectId, int elementId, Action<NetDataWriter> writeElement)
+        {
+            var writer = new NetDataWriter();
+            writer.PutPackedUInt(tick);
+            writer.Put((ushort)1); // one object state
+            writer.PutPackedUInt(objectId);
+            writer.PutPackedInt(1); // one element
+            writer.PutPackedInt(elementId);
+            writeElement(writer);
+            typeof(LiteNetLibGameManager).GetMethod("ReadGameStateFromClient", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(manager, new object[] { new NetDataReader(writer.CopyData()), connectionId });
+        }
+
+        // The server applied any state a client sent: any element of any spawned object, whoever owned it and
+        // whichever side its sync mode gives it to. A changed client could write another player's fields, and
+        // server-owned ones such as hp or an inventory list.
+        [Test]
+        public void ClientState_IsAppliedOnlyToItsOwnObjectsAndOnlyToWhatAnOwnerMayChange()
+        {
+            var managerObject = new GameObject("client state manager");
+            var entityObject = new GameObject("client state entity");
+            try
+            {
+                var manager = managerObject.AddComponent<GameManagerHarness>();
+                manager.InitializeForTest();
+                manager.currentLogLevel = (ELogLevel)byte.MaxValue;
+                manager.UseServerTransportForTest(new RecordingGameTransport());
+                manager.EnableServerForTest();
+                manager.AddPlayerForTest(new LiteNetLibPlayer(manager, 1) { IsReady = true });
+                manager.AddPlayerForTest(new LiteNetLibPlayer(manager, 2) { IsReady = true });
+
+                var identity = entityObject.AddComponent<LiteNetLibIdentity>();
+                var field = entityObject.AddComponent<OwnerSyncBehaviour>();
+                var list = entityObject.AddComponent<OwnerListBehaviour>();
+                field.value.syncMode = LiteNetLibSyncFieldMode.ClientMulticast;
+                list.items.Add(17);
+                Assert.AreSame(identity, manager.Assets.NetworkSpawn(identity, 42, 1));
+
+                ReceiveClientState(manager, 1, 1, 42, field.value.ElementId, writer => writer.PutPackedInt(7));
+                Assert.AreEqual(7, field.value.Value, "The owner changes what an owner may change");
+
+                ReceiveClientState(manager, 2, 2, 42, field.value.ElementId, writer => writer.PutPackedInt(8));
+                Assert.AreEqual(7, field.value.Value, "Another client must not");
+                ReceiveClientState(manager, -1, 3, 42, field.value.ElementId, writer => writer.PutPackedInt(8));
+                Assert.AreEqual(7, field.value.Value, "Nor a connection with no ID, which is what a server-owned object has");
+
+                foreach (LiteNetLibSyncFieldMode mode in new[] { LiteNetLibSyncFieldMode.ServerToClients, LiteNetLibSyncFieldMode.ServerToOwnerClient })
+                {
+                    field.value.syncMode = mode;
+                    ReceiveClientState(manager, 1, 4, 42, field.value.ElementId, writer => writer.PutPackedInt(9));
+                    Assert.AreEqual(7, field.value.Value, $"The owner must not change a {mode} field");
+                }
+
+                ReceiveClientState(manager, 1, 5, 42, list.items.ElementId, writer =>
+                {
+                    writer.PutPackedInt(1); // one operation
+                    writer.Put((byte)LiteNetLibSyncListOp.Add);
+                    writer.PutPackedInt(29);
+                });
+                CollectionAssert.AreEqual(new[] { 17 }, list.items, "The owner must not change a list");
+
+                field.value.syncMode = LiteNetLibSyncFieldMode.ClientMulticast;
+                ReceiveClientState(manager, 1, 6, 42, field.value.ElementId, writer => writer.PutPackedInt(11));
+                Assert.AreEqual(11, field.value.Value, "A refused state must not stop later ones");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(entityObject);
+                UnityEngine.Object.DestroyImmediate(managerObject);
+            }
+        }
+
         [Test]
         public void DoNotSyncField_StaysLocalDuringSpawnAndQueuedUpdates()
         {

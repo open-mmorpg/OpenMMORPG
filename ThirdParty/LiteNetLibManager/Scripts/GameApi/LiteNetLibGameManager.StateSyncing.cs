@@ -82,7 +82,7 @@ namespace LiteNetLibManager
 
         protected virtual void HandleClientSyncBaseLine(MessageHandlerData messageHandler)
         {
-            ReadGameStateFromClient(messageHandler.Reader);
+            ReadGameStateFromClient(messageHandler.Reader, messageHandler.ConnectionId);
         }
 
         private void WriteSyncElement(NetDataWriter writer, LiteNetLibSyncElement syncElement, uint tick, bool initial, bool fullListSync = false)
@@ -108,7 +108,7 @@ namespace LiteNetLibManager
                 syncElement.WriteSyncData(tick, initial, writer);
         }
 
-        private bool ReadSyncElement(NetDataReader reader, LiteNetLibIdentity identity, uint tick, bool initial)
+        private bool ReadSyncElement(NetDataReader reader, LiteNetLibIdentity identity, uint tick, bool initial, bool fromOwnerClient = false)
         {
             int elementId;
             try
@@ -122,6 +122,12 @@ namespace LiteNetLibManager
             }
             if (identity.TryGetSyncElement(elementId, out LiteNetLibSyncElement element))
             {
+                if (fromOwnerClient && !element.CanReceiveFromOwnerClient())
+                {
+                    // Only what its owner may change is taken from a client. The server alone writes the rest
+                    if (LogWarn) Logging.LogWarning(LogTag, $"Connection {identity.ConnectionId} sent sync element {elementId} of object {identity.ObjectId} which only the server may change, ignored.");
+                    return false;
+                }
                 try
                 {
                     element.ReadSyncData(tick, initial, reader);
@@ -285,13 +291,24 @@ namespace LiteNetLibManager
             }
         }
 
-        private void ReadGameStateFromClient(NetDataReader reader)
+        private void ReadGameStateFromClient(NetDataReader reader, long connectionId)
         {
             uint tick = reader.GetPackedUInt();
             uint stateCount = reader.GetUShort();
             for (ushort i = 0; i < stateCount; ++i)
             {
-                if (!ReadSyncGameState(reader, tick))
+                uint objectId = reader.GetPackedUInt();
+                if (!Assets.TryGetSpawnedObject(objectId, out LiteNetLibIdentity identity))
+                    break;
+                // A client may write to the objects it owns only, and there only to what an owner may change
+                // (ReadSyncElement). The states after a refused one cannot be found without reading it, so the
+                // rest of the message is dropped: a client which follows the rules never sends one
+                if (connectionId < 0 || identity.ConnectionId != connectionId)
+                {
+                    if (LogWarn) Logging.LogWarning(LogTag, $"Connection {connectionId} sent the state of object {objectId} which it does not own, ignored.");
+                    break;
+                }
+                if (!ReadSyncElements(reader, identity, tick, false, true))
                     break;
             }
         }
@@ -415,7 +432,7 @@ namespace LiteNetLibManager
             }
         }
 
-        internal bool ReadSyncElements(NetDataReader reader, LiteNetLibIdentity identity, uint tick, bool initial)
+        internal bool ReadSyncElements(NetDataReader reader, LiteNetLibIdentity identity, uint tick, bool initial, bool fromOwnerClient = false)
         {
             int elementsCount;
             try
@@ -436,7 +453,7 @@ namespace LiteNetLibManager
                 return true;
             for (int i = 0; i < elementsCount; ++i)
             {
-                if (!ReadSyncElement(reader, identity, tick, initial))
+                if (!ReadSyncElement(reader, identity, tick, initial, fromOwnerClient))
                     return false;
             }
             return true;
