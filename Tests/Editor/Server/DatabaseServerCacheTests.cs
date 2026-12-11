@@ -58,11 +58,11 @@ namespace OpenMMORPG.Tests
             _server.Request<DeleteCharacterReq, EmptyMessage>("DeleteCharacter", new DeleteCharacterReq() { UserId = userId, CharacterId = characterId });
         }
 
-        private void Update(PlayerCharacterData character)
+        private void Update(PlayerCharacterData character, TransactionUpdateCharacterState state = TransactionUpdateCharacterState.Character)
         {
             TestDatabaseServer.Reply<CharacterResp> reply = _server.Request<UpdateCharacterReq, CharacterResp>("UpdateCharacter", new UpdateCharacterReq()
             {
-                State = TransactionUpdateCharacterState.Character,
+                State = state,
                 CharacterData = character,
             });
             Assert.That(reply.Code, Is.EqualTo(AckResponseCode.Success));
@@ -127,6 +127,39 @@ namespace OpenMMORPG.Tests
             TestAsync.Wait(_server.Manager.FlushCharacterSavesAsync());
 
             Assert.That(Loaded(rowan.Id).Level, Is.EqualTo(9));
+        }
+
+        /// <summary>
+        /// v1.7.0 to v1.7.2: a map server sends only the lists a save flags, and the database server
+        /// took each save for the whole character. A save of the position after a save of the items
+        /// left the cache, and with deferred saves the database too, with an empty inventory.
+        /// </summary>
+        [Test]
+        public void ASaveOfOneTableLeavesTheOtherTablesAsTheyWere([Values] bool deferred)
+        {
+            if (deferred)
+                _server.UseSaveScheduler();
+            else
+                TestReflection.SetField(_server.Manager, "useDeferredCharacterSaveScheduler", false);
+            PlayerCharacterData rowan = CreateFor(_alice, "Rowan");
+            PlayerCharacterData live = Loaded(rowan.Id);
+            live.NonEquipItems.Add(new CharacterItem { id = "potion-1", dataId = 601, level = 1, amount = 20 });
+
+            Update(TransactionUpdateCharacterState.Items.CloneSavedParts(live), TransactionUpdateCharacterState.Items);
+            live.Level = 9;
+            Update(TransactionUpdateCharacterState.Character.CloneSavedParts(live), TransactionUpdateCharacterState.Character);
+
+            PlayerCharacterData read = Read(_alice, rowan.Id);
+            Assert.That(read.Level, Is.EqualTo(9));
+            Assert.That(read.NonEquipItems.Count, Is.EqualTo(1), "a relog still finds the bag");
+
+            if (deferred)
+                TestAsync.Wait(_server.Manager.FlushCharacterSavesAsync());
+
+            PlayerCharacterData written = Loaded(rowan.Id);
+            Assert.That(written.Level, Is.EqualTo(9));
+            Assert.That(written.NonEquipItems.Count, Is.EqualTo(1), "and so does the database");
+            Assert.That(Read(_alice, rowan.Id).NonEquipItems.Count, Is.EqualTo(1), "and the cache after the write");
         }
 
         [Test]

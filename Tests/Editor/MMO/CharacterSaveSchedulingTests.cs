@@ -127,11 +127,12 @@ namespace OpenMMORPG.Tests
             PlayerCharacterData rowan = NewCharacter("Rowan");
             scheduler.Enqueue(Save(rowan, 2, TransactionUpdateCharacterState.Items));
 
-            // The cache write throws, so the save counts as failed.
-            _server.Manager.DatabaseCache = null;
+            // The database write throws, so the save counts as failed.
+            BaseDatabase database = _server.Manager.Database;
+            _server.Manager.Database = null;
             LogAssert.Expect(LogType.Error, new Regex("Deferred character save failed"));
             Assert.That(SaveNow(scheduler, rowan.Id), Is.False);
-            _server.Manager.DatabaseCache = _server.Cache;
+            _server.Manager.Database = database;
 
             scheduler.Enqueue(Save(rowan, 5, TransactionUpdateCharacterState.Character));
             Assert.That(Waiting(scheduler, rowan.Id).State, Is.EqualTo(TransactionUpdateCharacterState.Items | TransactionUpdateCharacterState.Character),

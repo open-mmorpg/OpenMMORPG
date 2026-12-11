@@ -73,6 +73,63 @@ namespace OpenMMORPG.Tests
 
             Assert.That(Waiting().DeleteStorageReservation, Is.True);
         }
+
+        /// <summary>
+        /// v1.7.0 to v1.7.2: a map server sends only the lists a save flags. A waiting save of the
+        /// items joined by a save of the position took the newer save's character whole, empty item
+        /// lists included, with both flags: the inventory was written empty.
+        /// </summary>
+        [Test]
+        public void AWaitingSavesListsAreKeptWhenANewerSaveDoesNotHoldThem()
+        {
+            _character = CharacterDataSerializationTests.Veteran();
+            _scheduler.Enqueue(new UpdateCharacterReq()
+            {
+                State = TransactionUpdateCharacterState.Items,
+                CharacterData = TransactionUpdateCharacterState.Items.CloneSavedParts(_character),
+            });
+            _character.Level = 43;
+            PlayerCharacterData positionOnly = TransactionUpdateCharacterState.Character.CloneSavedParts(_character);
+            Assert.That(positionOnly.NonEquipItems, Is.Empty, "the newer save holds no items");
+            _scheduler.Enqueue(new UpdateCharacterReq()
+            {
+                State = TransactionUpdateCharacterState.Character,
+                CharacterData = positionOnly,
+            });
+
+            UpdateCharacterReq waiting = Waiting();
+            Assert.That(waiting.State, Is.EqualTo(TransactionUpdateCharacterState.Items | TransactionUpdateCharacterState.Character));
+            Assert.That(waiting.CharacterData.Level, Is.EqualTo(43), "the newer save's own fields");
+            Assert.That(waiting.CharacterData.NonEquipItems.Count, Is.EqualTo(_character.NonEquipItems.Count), "the older save's bag");
+            Assert.That(waiting.CharacterData.EquipItems.Count, Is.EqualTo(_character.EquipItems.Count), "its worn items");
+            Assert.That(waiting.CharacterData.SelectableWeaponSets.Count, Is.EqualTo(_character.SelectableWeaponSets.Count), "and its weapon sets");
+        }
+
+        private static IEnumerable<TransactionUpdateCharacterState> EveryTable()
+        {
+            foreach (TransactionUpdateCharacterState flag in System.Enum.GetValues(typeof(TransactionUpdateCharacterState)))
+                yield return flag;
+            yield return TransactionUpdateCharacterState.Items | TransactionUpdateCharacterState.Quests;
+        }
+
+        /// <summary>
+        /// CloneSavedParts leaves lists out and MergeSavedParts puts them back: a list one of them
+        /// knows and the other does not is lost from the character.
+        /// </summary>
+        [TestCaseSource(nameof(EveryTable))]
+        public void ASaveOfAnyTablesMergedWithTheKnownCharacterIsTheWholeCharacter(TransactionUpdateCharacterState state)
+        {
+            // A copy of a copy is the same character; a first copy is not quite (empty weapon slots get an id).
+            PlayerCharacterData veteran = TransactionUpdateCharacterState.All.CloneSavedParts(CharacterDataSerializationTests.Veteran());
+            PlayerCharacterData saved = state.CloneSavedParts(veteran);
+
+            PlayerCharacterData merged = state.MergeSavedParts(saved, TransactionUpdateCharacterState.All.CloneSavedParts(veteran));
+            Assert.That(TestNetData.Differences(veteran, merged), Is.Empty, "nothing is lost");
+
+            // Against a character with no lists, what is left is what the save itself held.
+            PlayerCharacterData fromSaveAlone = state.MergeSavedParts(saved, TestCharacters.NewPlayer());
+            Assert.That(TestNetData.Differences(saved, fromSaveAlone), Is.Empty, "the lists it flags are its own");
+        }
     }
 }
 #endif

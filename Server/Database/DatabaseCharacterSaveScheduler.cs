@@ -363,7 +363,10 @@ namespace MultiplayerARPG.MMO
 
         private static UpdateCharacterReq MergeRequests(UpdateCharacterReq older, UpdateCharacterReq newer)
         {
-            // The newer snapshot has the latest data for every table, it only needs the older flags
+            // The newer snapshot has the latest data only for the tables it flags: a save may hold just those lists
+            // (CloneSavedParts), so a table only the older save flags keeps the older save's list, or the newer
+            // save's empty one would be written over it
+            newer.CharacterData = newer.State.MergeSavedParts(newer.CharacterData, older.CharacterData);
             if (older.State.Has(TransactionUpdateCharacterState.Summons) &&
                 !newer.State.Has(TransactionUpdateCharacterState.Summons))
                 newer.SummonBuffs = older.SummonBuffs;

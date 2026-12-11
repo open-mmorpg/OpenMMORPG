@@ -39,7 +39,7 @@ namespace OpenMMORPG.Tests
         }
 
         /// <summary>A character with every list holding entries, as a long play session leaves it.</summary>
-        private static PlayerCharacterData Veteran()
+        internal static PlayerCharacterData Veteran()
         {
             PlayerCharacterData character = TestCharacters.NewPlayer("Veteran");
             character.UserId = "user-7";

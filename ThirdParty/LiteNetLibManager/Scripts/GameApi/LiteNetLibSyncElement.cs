@@ -31,6 +31,15 @@ namespace LiteNetLibManager
             return false;
         }
 
+        /// <summary>
+        /// Does the server take this element's state from the client which owns the object? The other side of
+        /// `CanSyncFromOwnerClient`, which that client asks before it sends: a changed client does not ask
+        /// </summary>
+        internal virtual bool CanReceiveFromOwnerClient()
+        {
+            return false;
+        }
+
         internal virtual bool CanSyncDelta()
         {
             return false;

@@ -86,6 +86,11 @@ namespace LiteNetLibManager
             return false;
         }
 
+        internal override sealed bool CanReceiveFromOwnerClient()
+        {
+            return syncMode == LiteNetLibSyncFieldMode.ClientMulticast;
+        }
+
         internal override bool CanSendQueuedToClient(LiteNetLibPlayer player)
         {
             if (doNotSync)

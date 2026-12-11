@@ -237,10 +237,8 @@ namespace MultiplayerARPG.MMO
                     request.SummonBuffs,
                     request.DeleteStorageReservation);
 
-                await UniTask.WhenAll(
-                    DatabaseCache.SetPlayerCharacter(request.CharacterData),
-                    DatabaseCache.SetSummonBuffs(request.CharacterData.Id, request.SummonBuffs));
-
+                // The cache is not written here: it got this save when the save was queued, and may hold a newer
+                // one by now. Writing this one back would hide the newer one until it is saved too
                 return true;
             }
             catch (Exception ex)

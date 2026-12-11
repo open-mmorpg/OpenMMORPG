@@ -202,13 +202,17 @@ namespace MultiplayerARPG.MMO
             {
                 // A character which is not in the cache (it was never read, or it was removed for being idle) is read
                 // first, as it is below: the cache keeps the party and the guild it has over the ones of a save
-                await GetCharacter(request.Data.CharacterData.Id);
+                PlayerCharacterData knownCharacter = await GetCharacter(request.Data.CharacterData.Id);
+                // A save may hold only the lists it flags (CloneSavedParts). The cache and the waiting save get the
+                // whole character, or the save's empty lists would be read back as the character's, and written
+                UpdateCharacterReq save = request.Data;
+                save.CharacterData = save.State.MergeSavedParts(save.CharacterData, knownCharacter);
                 await UniTask.WhenAll(
-                    DatabaseCache.SetPlayerCharacter(request.Data.CharacterData),
-                    DatabaseCache.SetSummonBuffs(request.Data.CharacterData.Id, request.Data.SummonBuffs));
+                    DatabaseCache.SetPlayerCharacter(save.CharacterData),
+                    DatabaseCache.SetSummonBuffs(save.CharacterData.Id, save.SummonBuffs));
 
-                EnqueueCharacterSave(request.Data, false);
-                UpsertCharacterInUserIdCache(request.Data.CharacterData);
+                EnqueueCharacterSave(save, false);
+                UpsertCharacterInUserIdCache(save.CharacterData);
 
                 result.InvokeSuccess(new CharacterResp()
                 {
@@ -233,11 +237,13 @@ namespace MultiplayerARPG.MMO
                 request.Data.SummonBuffs,
                 request.Data.DeleteStorageReservation);
 
+            // A save may hold only the lists it flags (CloneSavedParts): the cache keeps the others as they were
+            PlayerCharacterData wholeCharacter = request.Data.State.MergeSavedParts(request.Data.CharacterData, playerCharacter);
             await UniTask.WhenAll(
-                DatabaseCache.SetPlayerCharacter(request.Data.CharacterData),
+                DatabaseCache.SetPlayerCharacter(wholeCharacter),
                 DatabaseCache.SetSummonBuffs(request.Data.CharacterData.Id, request.Data.SummonBuffs));
 
-            UpsertCharacterInUserIdCache(request.Data.CharacterData);
+            UpsertCharacterInUserIdCache(wholeCharacter);
 
             result.InvokeSuccess(new CharacterResp()
             {
