@@ -32,22 +32,9 @@ namespace MultiplayerARPG.MMO
         {
             if (_source == null)
                 return;
-            // The DB only writes the parts flagged in _updateState, so clone only those (position-only saves skip inventory etc.)
-            _playerCharacterData = _source.CloneTo(new PlayerCharacterData(),
-                withEquipWeapons: _updateState.Has(TransactionUpdateCharacterState.Items),
-                withAttributes: _updateState.Has(TransactionUpdateCharacterState.Attributes),
-                withSkills: _updateState.Has(TransactionUpdateCharacterState.Skills),
-                withSkillUsages: _updateState.Has(TransactionUpdateCharacterState.SkillUsages),
-                withBuffs: _updateState.Has(TransactionUpdateCharacterState.Buffs),
-                withEquipItems: _updateState.Has(TransactionUpdateCharacterState.Items),
-                withNonEquipItems: _updateState.Has(TransactionUpdateCharacterState.Items),
-                withSummons: _updateState.Has(TransactionUpdateCharacterState.Summons),
-                withHotkeys: _updateState.Has(TransactionUpdateCharacterState.Hotkeys),
-                withQuests: _updateState.Has(TransactionUpdateCharacterState.Quests),
-                withCurrencies: _updateState.Has(TransactionUpdateCharacterState.Currencies),
-                withServerCustomData: _updateState.Has(TransactionUpdateCharacterState.ServerCustomData),
-                withPrivateCustomData: _updateState.Has(TransactionUpdateCharacterState.PrivateCustomData),
-                withPublicCustomData: _updateState.Has(TransactionUpdateCharacterState.PublicCustomData));
+            // The DB only writes the parts flagged in _updateState, so clone only those (position-only saves skip inventory etc.).
+            // The database server puts the other lists back from the character it has (MergeSavedParts)
+            _playerCharacterData = _updateState.CloneSavedParts(_source);
             _source = null;
         }
 

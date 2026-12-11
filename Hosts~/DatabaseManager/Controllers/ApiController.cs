@@ -169,7 +169,8 @@ namespace MultiplayerARPG.MMO
             await Database.UpdateCharacter(request.State, request.CharacterData, request.SummonBuffs, request.DeleteStorageReservation);
             List<UniTask> tasks = new List<UniTask>
             {
-                DatabaseCache.SetPlayerCharacter(request.CharacterData),
+                // A save may hold only the lists it flags (CloneSavedParts): the cache keeps the others as they were
+                DatabaseCache.SetPlayerCharacter(request.State.MergeSavedParts(request.CharacterData, playerCharacter)),
                 DatabaseCache.SetSummonBuffs(request.CharacterData.Id, request.SummonBuffs),
             };
             await UniTask.WhenAll(tasks);
