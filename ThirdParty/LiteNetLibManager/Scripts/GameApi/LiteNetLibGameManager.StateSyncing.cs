@@ -22,6 +22,10 @@ namespace LiteNetLibManager
         protected readonly NetDataWriter _syncElementWriter = new NetDataWriter(true, 1024);
         private readonly NetDataWriter _syncWriteCache = new NetDataWriter(true, 4096);
         private int _syncWriteGeneration;
+        // The objects the running sync pass sends deltas of (LiteNetLibIdentity.SyncPassElements)
+        private readonly List<LiteNetLibIdentity> _syncPassIdentities = new List<LiteNetLibIdentity>();
+        // The elements of one object which go to the player a delta is being written for
+        private readonly List<LiteNetLibSyncElement> _deltaObjectElements = new List<LiteNetLibSyncElement>();
         private bool _useSyncWriteCache;
         protected readonly List<PendingRpcData> _pendingRpcs = new List<PendingRpcData>();
         protected int _pendingRpcBytes;
@@ -477,21 +481,65 @@ namespace LiteNetLibManager
             {
                 s_mkSyncFilter.Begin();
                 // Filter which elements can be synced. Only an identity's subscribers can receive its
-                // elements (base CanSyncFromServer), so visit those instead of every player.
+                // elements, so visit those instead of every player, and only for an element which has
+                // something to send in this pass: which subscribers get it does not depend on the subscriber
                 foreach (LiteNetLibSyncElement syncElement in _updatingServerSyncElements)
                 {
-                    if (!syncElement.IsRegisteredOnServer || syncElement.Identity == null)
+                    if (!syncElement.IsRegisteredOnServer)
                         continue;
-                    foreach (long connectionId in syncElement.Identity.Subscribers)
+                    ServerSyncAudience audience = syncElement.GetServerSyncAudience(syncBaseLine);
+                    if (audience == ServerSyncAudience.None)
+                        continue;
+                    LiteNetLibIdentity identity = syncElement.Identity;
+                    if (identity == null)
+                        continue;
+                    long ownerConnectionId = syncElement.ConnectionId;
+                    bool toOwner = audience != ServerSyncAudience.SubscribersButOwner;
+                    bool toOthers = audience != ServerSyncAudience.OwnerOnly;
+                    if (syncBaseLine || !syncElement.CanSyncDelta())
                     {
-                        if (!Players.TryGetValue(connectionId, out tempPlayer) || !tempPlayer.IsReady)
-                            continue;
-                        if (!syncElement.CanSyncFromServer(tempPlayer, syncBaseLine))
-                            continue;
-                        if (syncBaseLine || !syncElement.CanSyncDelta())
+                        // Reliably: each player has a state of the object, which stays until it is sent
+                        if (toOwner && identity.Subscribers.Contains(ownerConnectionId) &&
+                            Players.TryGetValue(ownerConnectionId, out tempPlayer) && tempPlayer.IsReady)
+                        {
                             tempPlayer.SyncingStates.AppendDataSyncState(syncElement);
-                        else
-                            tempPlayer.SyncingDeltaStates.AppendDataSyncState(syncElement);
+                        }
+                        if (!toOthers)
+                            continue;
+                        foreach (long connectionId in identity.Subscribers)
+                        {
+                            if (connectionId == ownerConnectionId)
+                                continue;
+                            if (Players.TryGetValue(connectionId, out tempPlayer) && tempPlayer.IsReady)
+                                tempPlayer.SyncingStates.AppendDataSyncState(syncElement);
+                        }
+                        continue;
+                    }
+                    // As a delta, which is written in this pass or not at all: the element is kept once with its
+                    // object, and a player has only the list of the objects to write (SyncDeltaDataToClient)
+                    if (!identity.IsInSyncPass)
+                        BeginSyncPass(identity);
+                    identity.SyncPassElements.Add(syncElement);
+                    identity.SyncPassAudiences.Add(audience);
+                    if (toOwner && !identity.SyncPassOwnerQueued)
+                    {
+                        identity.SyncPassOwnerQueued = true;
+                        if (identity.Subscribers.Contains(ownerConnectionId) &&
+                            Players.TryGetValue(ownerConnectionId, out tempPlayer) && tempPlayer.IsReady)
+                        {
+                            tempPlayer.SyncPassDeltaObjects.Add(identity);
+                        }
+                    }
+                    if (toOthers && !identity.SyncPassOthersQueued)
+                    {
+                        identity.SyncPassOthersQueued = true;
+                        foreach (long connectionId in identity.Subscribers)
+                        {
+                            if (connectionId == ownerConnectionId)
+                                continue;
+                            if (Players.TryGetValue(connectionId, out tempPlayer) && tempPlayer.IsReady)
+                                tempPlayer.SyncPassDeltaObjects.Add(identity);
+                        }
                     }
                 }
 
@@ -517,6 +565,7 @@ namespace LiteNetLibManager
             {
                 // Bytes cached in this pass go stale once values change after it
                 _useSyncWriteCache = false;
+                EndSyncPass();
             }
 
             s_mkSynced.Begin();
@@ -527,6 +576,40 @@ namespace LiteNetLibManager
             }
             CompactServerSyncElements();
             s_mkSynced.End();
+        }
+
+        private void BeginSyncPass(LiteNetLibIdentity identity)
+        {
+            if (identity.SyncPassElements == null)
+            {
+                identity.SyncPassElements = new List<LiteNetLibSyncElement>();
+                identity.SyncPassAudiences = new List<ServerSyncAudience>();
+            }
+            identity.IsInSyncPass = true;
+            _syncPassIdentities.Add(identity);
+        }
+
+        /// <summary>
+        /// Empties what the pass kept on objects and players, also when it did not get as far as writing it
+        /// </summary>
+        private void EndSyncPass()
+        {
+            if (_syncPassIdentities.Count == 0)
+                return;
+            for (int i = 0; i < _syncPassIdentities.Count; ++i)
+            {
+                LiteNetLibIdentity identity = _syncPassIdentities[i];
+                identity.IsInSyncPass = false;
+                identity.SyncPassOwnerQueued = false;
+                identity.SyncPassOthersQueued = false;
+                identity.SyncPassElements.Clear();
+                identity.SyncPassAudiences.Clear();
+            }
+            _syncPassIdentities.Clear();
+            foreach (LiteNetLibPlayer player in Players.Values)
+            {
+                player.SyncPassDeltaObjects.Clear();
+            }
         }
 
         private static readonly Unity.Profiling.ProfilerMarker s_mkSyncFilter = new Unity.Profiling.ProfilerMarker("LNL.Sync.Filter (CanSyncFromServer)");
@@ -622,7 +705,11 @@ namespace LiteNetLibManager
 
         private void SyncDeltaDataToClient(LiteNetLibPlayer player)
         {
-            if (player.SyncingDeltaStates.States.Count == 0)
+            // Two sources: what the sync pass found for this player (the objects, each with its elements), and
+            // states something else put in the player's own delta states
+            Dictionary<uint, GameStateSyncData> queuedStates = player.SyncingDeltaStates.States;
+            List<LiteNetLibIdentity> passObjects = player.SyncPassDeltaObjects;
+            if (queuedStates.Count == 0 && passObjects.Count == 0)
                 return;
 
             _gameStatesWriter.Reset();
@@ -634,13 +721,38 @@ namespace LiteNetLibManager
             ushort objectCount = 0;
             _gameStatesWriter.Put(objectCount);
             int posAfterWriteObjectCount = _gameStatesWriter.Length;
-            foreach (var syncingStatesByObjectId in player.SyncingDeltaStates.States)
+            foreach (var syncingStatesByObjectId in queuedStates)
             {
-                uint objectId = syncingStatesByObjectId.Key;
-                GameStateSyncData syncData = syncingStatesByObjectId.Value;
+                _deltaObjectElements.Clear();
+                foreach (LiteNetLibSyncElement syncElement in syncingStatesByObjectId.Value.SyncElements)
+                {
+                    _deltaObjectElements.Add(syncElement);
+                }
+                syncingStatesByObjectId.Value.SyncElements.Clear();
+                WriteObject(syncingStatesByObjectId.Key, _deltaObjectElements);
+            }
+            for (int i = 0; i < passObjects.Count; ++i)
+            {
+                LiteNetLibIdentity identity = passObjects[i];
+                List<LiteNetLibSyncElement> passElements = identity.SyncPassElements;
+                List<ServerSyncAudience> passAudiences = identity.SyncPassAudiences;
+                bool isOwner = identity.ConnectionId == player.ConnectionId;
+                _deltaObjectElements.Clear();
+                for (int j = 0; j < passElements.Count; ++j)
+                {
+                    // The object's other elements may be for its owner only, or for everyone but its owner
+                    if (passAudiences[j] == (isOwner ? ServerSyncAudience.SubscribersButOwner : ServerSyncAudience.OwnerOnly))
+                        continue;
+                    _deltaObjectElements.Add(passElements[j]);
+                }
+                WriteObject(identity.ObjectId, _deltaObjectElements);
+            }
+
+            void WriteObject(uint objectId, List<LiteNetLibSyncElement> elements)
+            {
                 // No states to be synced, skip
-                if (syncData.SyncElements.Count == 0)
-                    continue;
+                if (elements.Count == 0)
+                    return;
 
                 tempLastPosition = _gameStatesWriter.Length;
                 bool isOverflow = tempLastPosition + 4 /*int (object ID)*/ + 2 /*short (data length) */ + 2 /*short (element count) */ > MAX_UNRELIABLE_PACKET_SIZE;
@@ -684,7 +796,7 @@ namespace LiteNetLibManager
                 _gameStatesWriter.Put(elementCount);
                 int posAfterWriteElementLength = _gameStatesWriter.Length;
 
-                foreach (LiteNetLibSyncElement syncElement in syncData.SyncElements)
+                foreach (LiteNetLibSyncElement syncElement in elements)
                 {
                     if (!syncElement.CanSendQueuedToClient(player))
                         continue;
@@ -766,8 +878,7 @@ namespace LiteNetLibManager
                 {
                     _gameStatesWriter.SetPosition(posBeforeWriteObjectId);
                     --objectCount;
-                    syncData.SyncElements.Clear();
-                    continue;
+                    return;
                 }
                 tempLastPosition = _gameStatesWriter.Length;
 
@@ -781,8 +892,6 @@ namespace LiteNetLibManager
                 _gameStatesWriter.Put(elementCount);
 
                 _gameStatesWriter.SetPosition(tempLastPosition);
-
-                syncData.SyncElements.Clear();
             }
 
             // Set length of objects
@@ -806,6 +915,7 @@ namespace LiteNetLibManager
 
             // Clear written data
             player.SyncingDeltaStates.Clear();
+            passObjects.Clear();
         }
 
         private void SyncGameStateToServer()

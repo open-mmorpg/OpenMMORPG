@@ -113,6 +113,14 @@ namespace LiteNetLibManager
         /// List of players which subscribe this identity
         /// </summary>
         internal readonly HashSet<long> Subscribers = new HashSet<long>();
+        // Scratch of the server's sync pass (LiteNetLibGameManager.ProceedServerGameStateSync), empty outside it:
+        // the elements the pass sends as deltas with who each one goes to, kept once here and not once for each
+        // subscriber, and whether the object is already in the delta list of its owner and of its other subscribers
+        internal bool IsInSyncPass;
+        internal bool SyncPassOwnerQueued;
+        internal bool SyncPassOthersQueued;
+        internal List<LiteNetLibSyncElement> SyncPassElements;
+        internal List<ServerSyncAudience> SyncPassAudiences;
         /// <summary>
         /// List of objects which want this object to be hidden
         /// </summary>

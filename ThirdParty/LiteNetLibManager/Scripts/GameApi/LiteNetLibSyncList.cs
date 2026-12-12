@@ -29,9 +29,9 @@ namespace LiteNetLibManager
             return IsServer;
         }
 
-        internal override bool CanSyncFromServer(LiteNetLibPlayer player, bool isBaseLine)
+        internal override ServerSyncAudience GetServerSyncAudience(bool isBaseLine)
         {
-            return CanSendQueuedToClient(player) && base.CanSyncFromServer(player, isBaseLine);
+            return forOwnerOnly ? ServerSyncAudience.OwnerOnly : ServerSyncAudience.Subscribers;
         }
 
         internal override bool CanSendQueuedToClient(LiteNetLibPlayer player)
