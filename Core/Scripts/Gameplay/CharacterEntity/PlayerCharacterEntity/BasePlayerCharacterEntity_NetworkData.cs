@@ -462,7 +462,9 @@ namespace MultiplayerARPG
             reputation.syncMode = LiteNetLibSyncFieldMode.ServerToClients;
             isWarping.syncMode = LiteNetLibSyncFieldMode.ServerToOwnerClient;
             pitch.syncMode = LiteNetLibSyncFieldMode.ClientMulticast;
-            lookPosition.syncMode = LiteNetLibSyncFieldMode.ClientMulticast;
+            // Its owner and the server have it. Nothing on another client reads where a player looks: what
+            // shows there is the pitch
+            lookPosition.syncMode = LiteNetLibSyncFieldMode.ClientToServer;
             targetEntityId.syncMode = LiteNetLibSyncFieldMode.ClientMulticast;
             // Sync lists
             hotkeys.forOwnerOnly = true;
