@@ -14,6 +14,9 @@ namespace LiteNetLibManager
         internal readonly Dictionary<uint, LiteNetLibIdentity> SpawnedObjects = new Dictionary<uint, LiteNetLibIdentity>();
         internal readonly LiteNetLibSyncingStates SyncingStates = new LiteNetLibSyncingStates();
         internal readonly LiteNetLibSyncingDeltaStates SyncingDeltaStates = new LiteNetLibSyncingDeltaStates();
+        // The objects the running sync pass sends deltas of to this player, in the order to write them. The
+        // elements are with the object (LiteNetLibIdentity.SyncPassElements). Empty outside the pass
+        internal readonly List<LiteNetLibIdentity> SyncPassDeltaObjects = new List<LiteNetLibIdentity>();
 
         public LiteNetLibPlayer(LiteNetLibGameManager manager, long connectionId)
         {

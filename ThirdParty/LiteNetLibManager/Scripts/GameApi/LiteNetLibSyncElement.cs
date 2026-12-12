@@ -2,6 +2,17 @@ using LiteNetLib.Utils;
 
 namespace LiteNetLibManager
 {
+    /// <summary>
+    /// Which of an object's subscribers the server syncs an element to
+    /// </summary>
+    internal enum ServerSyncAudience : byte
+    {
+        None,
+        Subscribers,
+        OwnerOnly,
+        SubscribersButOwner,
+    }
+
     [System.Serializable]
     public abstract class LiteNetLibSyncElement : LiteNetLibElement, System.IEquatable<LiteNetLibSyncElement>
     {
@@ -16,8 +27,31 @@ namespace LiteNetLibManager
         internal int CachedWriteOffset;
         internal int CachedWriteLength;
 
-        internal virtual bool CanSyncFromServer(LiteNetLibPlayer player, bool isBaseLine)
+        /// <summary>
+        /// Which subscribers the server syncs this element to in a base-line or a delta pass. It does not depend
+        /// on the player, so a sync pass asks it once for an element and not once for each subscriber: most
+        /// elements in the update list have sent their changes and are only waiting for the next base-line
+        /// </summary>
+        internal virtual ServerSyncAudience GetServerSyncAudience(bool isBaseLine)
         {
+            return ServerSyncAudience.Subscribers;
+        }
+
+        internal bool CanSyncFromServer(LiteNetLibPlayer player, bool isBaseLine)
+        {
+            switch (GetServerSyncAudience(isBaseLine))
+            {
+                case ServerSyncAudience.None:
+                    return false;
+                case ServerSyncAudience.OwnerOnly:
+                    if (ConnectionId != player.ConnectionId)
+                        return false;
+                    break;
+                case ServerSyncAudience.SubscribersButOwner:
+                    if (ConnectionId == player.ConnectionId)
+                        return false;
+                    break;
+            }
             return Identity.Subscribers.Contains(player.ConnectionId);
         }
 

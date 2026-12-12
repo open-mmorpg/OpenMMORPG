@@ -43,35 +43,31 @@ namespace LiteNetLibManager
             return false;
         }
 
-        internal override sealed bool CanSyncFromServer(LiteNetLibPlayer player, bool isBaseLine)
+        internal override sealed ServerSyncAudience GetServerSyncAudience(bool isBaseLine)
         {
-            if (!CanSendQueuedToClient(player))
-                return false;
-            bool isOwner = ConnectionId == player.ConnectionId;
-            bool canSync = false;
+            if (doNotSync)
+                return ServerSyncAudience.None;
+            // A delta is sent while the change has sends left, after that the field waits for the next base-line
+            if (!isBaseLine && _currentRedundancy == 0)
+                return ServerSyncAudience.None;
             switch (syncMode)
             {
                 case LiteNetLibSyncFieldMode.ServerToClients:
-                    canSync = IsServer;
+                    if (!IsServer)
+                        return ServerSyncAudience.None;
                     break;
                 case LiteNetLibSyncFieldMode.ServerToOwnerClient:
-                    canSync = isOwner && IsServer;
-                    break;
+                    // If value was synced from owner client, then don't sync back to the client
+                    return IsServer && !_latestChangeSyncedFromOwner ? ServerSyncAudience.OwnerOnly : ServerSyncAudience.None;
                 case LiteNetLibSyncFieldMode.ClientMulticast:
-                    canSync = isOwner || IsServer;
+                    if (!IsServer)
+                        return _latestChangeSyncedFromOwner ? ServerSyncAudience.None : ServerSyncAudience.OwnerOnly;
                     break;
+                default:
+                    return ServerSyncAudience.None;
             }
-            if (!canSync)
-            {
-                // Can not sync to the client
-                return false;
-            }
-            if (_latestChangeSyncedFromOwner && isOwner)
-            {
-                // If value was synced from owner client, then don't sync back to the client
-                return false;
-            }
-            return (isBaseLine || _currentRedundancy > 0) && base.CanSyncFromServer(player, isBaseLine);
+            // If value was synced from owner client, then don't sync back to the client
+            return _latestChangeSyncedFromOwner ? ServerSyncAudience.SubscribersButOwner : ServerSyncAudience.Subscribers;
         }
 
         internal override sealed bool CanSyncFromOwnerClient()
