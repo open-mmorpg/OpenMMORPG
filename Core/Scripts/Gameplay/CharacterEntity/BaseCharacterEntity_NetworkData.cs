@@ -139,6 +139,10 @@ namespace MultiplayerARPG
                 pitch.Value = newPitch;
             }
         }
+        /// <summary>
+        /// Where the player's camera looks. The owning client and the server have it; on any other client it
+        /// stays at its default (see <see cref="LiteNetLibSyncFieldMode.ClientToServer"/>)
+        /// </summary>
         public Vector3 LookPosition
         {
             get
@@ -158,6 +162,10 @@ namespace MultiplayerARPG
                 lookPosition.Value = value;
             }
         }
+        /// <summary>
+        /// Where the character aims. The owning client and the server have it; on any other client it stays at
+        /// its default (see <see cref="LiteNetLibSyncFieldMode.ClientToServer"/>)
+        /// </summary>
         public AimPosition AimPosition
         {
             get
@@ -369,7 +377,9 @@ namespace MultiplayerARPG
             equipWeaponSet.syncMode = LiteNetLibSyncFieldMode.ServerToClients;
             isWeaponsSheathed.syncMode = LiteNetLibSyncFieldMode.ClientMulticast;
             pitch.syncMode = LiteNetLibSyncFieldMode.ServerToClients;
-            aimPosition.syncMode = LiteNetLibSyncFieldMode.ClientMulticast;
+            // Its owner and the server have it. Other clients do not: they get the aim of an attack or a skill
+            // with its trigger (SimulateActionTriggerData)
+            aimPosition.syncMode = LiteNetLibSyncFieldMode.ClientToServer;
             targetEntityId.syncMode = LiteNetLibSyncFieldMode.ServerToClients;
             mount.syncMode = LiteNetLibSyncFieldMode.ServerToOwnerClient;
             summoner.syncMode = LiteNetLibSyncFieldMode.ServerToClients;

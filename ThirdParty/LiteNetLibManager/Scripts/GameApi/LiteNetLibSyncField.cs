@@ -38,6 +38,7 @@ namespace LiteNetLibManager
                 case LiteNetLibSyncFieldMode.ServerToOwnerClient:
                     return IsServer;
                 case LiteNetLibSyncFieldMode.ClientMulticast:
+                case LiteNetLibSyncFieldMode.ClientToServer:
                     return IsOwnerClient || IsServer;
             }
             return false;
@@ -81,6 +82,7 @@ namespace LiteNetLibManager
             switch (syncMode)
             {
                 case LiteNetLibSyncFieldMode.ClientMulticast:
+                case LiteNetLibSyncFieldMode.ClientToServer:
                     return IsOwnerClient || IsServer;
             }
             return false;
@@ -88,7 +90,7 @@ namespace LiteNetLibManager
 
         internal override sealed bool CanReceiveFromOwnerClient()
         {
-            return syncMode == LiteNetLibSyncFieldMode.ClientMulticast;
+            return syncMode == LiteNetLibSyncFieldMode.ClientMulticast || syncMode == LiteNetLibSyncFieldMode.ClientToServer;
         }
 
         internal override bool CanSendQueuedToClient(LiteNetLibPlayer player)
@@ -114,6 +116,9 @@ namespace LiteNetLibManager
         protected void ValueChangedState(bool latestChangeSyncedFromOwner)
         {
             _latestChangeSyncedFromOwner = latestChangeSyncedFromOwner;
+            // The server sends a ClientToServer field to nobody, so it has no update of it to keep track of
+            if (syncMode == LiteNetLibSyncFieldMode.ClientToServer && Manager.IsServer)
+                return;
             if (!CanSyncDelta())
             {
                 _currentRedundancy = 0;
@@ -178,6 +183,7 @@ namespace LiteNetLibManager
                             Logging.LogError(LogTag, "Cannot access sync field from client.");
                             break;
                         case LiteNetLibSyncFieldMode.ClientMulticast:
+                        case LiteNetLibSyncFieldMode.ClientToServer:
                             Logging.LogError(LogTag, "Cannot access sync field, client is not its owner.");
                             break;
                     }
@@ -218,6 +224,7 @@ namespace LiteNetLibManager
                         OnChange(true, DefaultValue, DefaultValue);
                     break;
                 case LiteNetLibSyncFieldMode.ClientMulticast:
+                case LiteNetLibSyncFieldMode.ClientToServer:
                     if (IsOwnerClient || IsServer)
                         OnChange(true, DefaultValue, DefaultValue);
                     break;
@@ -380,6 +387,7 @@ namespace LiteNetLibManager
                             Logging.LogError(LogTag, "Cannot access sync field from client.");
                             break;
                         case LiteNetLibSyncFieldMode.ClientMulticast:
+                        case LiteNetLibSyncFieldMode.ClientToServer:
                             Logging.LogError(LogTag, "Cannot access sync field, client is not its owner.");
                             break;
                     }
