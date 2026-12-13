@@ -122,6 +122,10 @@ namespace MultiplayerARPG
         public const float LOOK_SYNC_DEADBAND_TAN_SQR = 0.00436f * 0.00436f;
         // A look change inside the deadband still goes out once none was sent for this long, so the server gets the settled aim
         public const float LOOK_SYNC_SETTLE_DURATION = 0.25f;
+        // The server passes a character's aim and look position on to other clients at most once in this many
+        // seconds. The server itself has every change, and an attack or a skill sends its aim with its trigger
+        // (SimulateActionTriggerData), so only what another client shows of them between attacks is this coarse
+        public const float AIM_AND_LOOK_RELAY_INTERVAL = 0.2f;
         private float _lookSyncTime;
 
         public float Pitch
@@ -370,6 +374,7 @@ namespace MultiplayerARPG
             isWeaponsSheathed.syncMode = LiteNetLibSyncFieldMode.ClientMulticast;
             pitch.syncMode = LiteNetLibSyncFieldMode.ServerToClients;
             aimPosition.syncMode = LiteNetLibSyncFieldMode.ClientMulticast;
+            aimPosition.serverSendInterval = AIM_AND_LOOK_RELAY_INTERVAL;
             targetEntityId.syncMode = LiteNetLibSyncFieldMode.ServerToClients;
             mount.syncMode = LiteNetLibSyncFieldMode.ServerToOwnerClient;
             summoner.syncMode = LiteNetLibSyncFieldMode.ServerToClients;

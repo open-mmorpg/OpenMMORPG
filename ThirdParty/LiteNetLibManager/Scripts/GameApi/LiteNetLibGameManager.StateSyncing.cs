@@ -515,6 +515,9 @@ namespace LiteNetLibManager
                         }
                         continue;
                     }
+                    // A field with a send interval waits until that long after its last update
+                    if (syncElement.IsServerDeltaHeld(tick))
+                        continue;
                     // As a delta, which is written in this pass or not at all: the element is kept once with its
                     // object, and a player has only the list of the objects to write (SyncDeltaDataToClient)
                     if (!identity.IsInSyncPass)
