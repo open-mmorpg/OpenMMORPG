@@ -3,6 +3,70 @@
 What changed in each release of Open MMORPG, newest first. To update, use
 **Tools > Open MMORPG > Update > Check for Updates**, or import the new package over your project.
 
+## 1.8.0 (2026-12-14)
+
+Rebuild your servers and clients, and the database web API if you run it. The messages between
+servers and clients are the same as in 1.7.2. The project settings archive changed: see incremental
+garbage collection below. The demo and the HDRP content are unchanged.
+
+- **A partial save no longer empties a character's lists.** Since 1.7.0 a map server's periodic
+  save holds only the lists it is saving, but the database server took every save for the whole
+  character. After a save of the position alone, the database server's cached character had no
+  items, skills or quests until those were next saved. A character read from the cache in
+  between, as after a map server crash, loaded that way and was saved that way. A save of the
+  items that was still waiting when a save of the position joined it wrote an empty inventory,
+  until the next save of the items wrote it back. The database server now merges each save into
+  the character it has. It also no longer sets the cache again after a waiting save is written,
+  which could put an older character over a newer one.
+- **The server takes a client's sync state only for what that client may change.** It applied any
+  state a client sent, so a modified client could write another player's fields, and fields and
+  lists only the server should write. It now reads a client's state only for objects that
+  connection owns, and there only for `ClientMulticast` fields. Play is unchanged: every field the
+  kit's clients write is on the player's own character.
+- **A client built after a server build has its shaders.** A client built by script from an editor
+  left on the server build profile, as **Build Demo Map Server** leaves it, lost every shader
+  variant and rendered solid magenta. A server built by script from an editor on the client
+  profile kept them all. `ShadersStripping` went by `UNITY_SERVER`, which says how the editor's
+  scripts were last compiled. It now reads what is being built from the build report.
+
+**The map server does less work and sends less.** Measured on development server builds with 48
+bot clients on one machine:
+
+- **Aim and look positions go to other clients 5 times a second**, not on every tick. They were
+  about 40% of what a map server sends, which went from 1,720–1,734 to 1,007–1,015 kB/s in a
+  crowd and from 1,113–1,174 to 676–714 kB/s in combat. The server still has every change,
+  attacks and skills still send their aim with the trigger, and pitch, sheathing and the target
+  are sent as before.
+- **State sync** keeps each changed element once with its object, not once for each subscriber,
+  and skips an element with nothing to send before it looks at the subscribers. The state-sync
+  step went from 1.08–2.51 to 0.46–0.52 ms a frame. The packets are the same.
+- **`SetLayerFollowGameObject`**, which is on every piece of equipment and every model effect,
+  set its layers on every frame. It now sets them when something that decides them changed. On
+  the map server it went from 2.6 to 0.23 ms a frame. Clients run it too.
+- **Incremental garbage collection is on in the project settings archive.** A collection stopped
+  the map server for a whole frame. In combat, the frame a collection finishes in went from about
+  70 ms to 12–15 ms, and the worst frame of a run from 122–142 ms to about 50 ms. It costs about
+  a quarter more collections and about 30 MB more memory on the map server. A project that
+  already imported the settings keeps its own value. To change it, import the archive again from
+  **Tools > Open MMORPG > Install > Import Project Settings**, or tick **Use incremental GC** in
+  Player Settings.
+
+For custom code:
+
+- On a client, another character's `AimPosition` and `LookPosition` change up to 5 times a
+  second, not 20. A script that shows them should read `SmoothedAimPosition` and
+  `SmoothedLookPosition`, which move from each value to the next and run up to 0.2 s behind. The
+  interval is `BaseCharacterEntity.AIM_AND_LOOK_RELAY_INTERVAL`.
+- `LiteNetLibSyncField.serverSendInterval` is the shortest time in seconds between two updates of
+  a field that the server sends to clients. The server still takes every change from the field's
+  owner, and a change after a quiet time goes out at once. `0`, the default, sends as before.
+- A sync field a client writes must be `ClientMulticast` and on an object that client owns. The
+  server refuses anything else, drops the rest of that message and logs a warning.
+- `SetLayerFollowGameObject` leaves a layer that other code gives a child until something that
+  decides the layers changes. `Refresh()` sets them again at once.
+- An `UpdateCharacterReq` holds only the lists its `State` flags. `State.MergeSavedParts` puts
+  the other lists back from the character you have, and `CloneSavedParts` makes the partial copy.
+
 ## 1.7.2 (2026-12-08)
 
 Includes everything from 1.7.0, whose release is no longer available. Coming from 1.6.9, rebuild
