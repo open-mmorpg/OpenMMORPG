@@ -463,6 +463,7 @@ namespace MultiplayerARPG
             isWarping.syncMode = LiteNetLibSyncFieldMode.ServerToOwnerClient;
             pitch.syncMode = LiteNetLibSyncFieldMode.ClientMulticast;
             lookPosition.syncMode = LiteNetLibSyncFieldMode.ClientMulticast;
+            lookPosition.serverSendInterval = AIM_AND_LOOK_RELAY_INTERVAL;
             targetEntityId.syncMode = LiteNetLibSyncFieldMode.ClientMulticast;
             // Sync lists
             hotkeys.forOwnerOnly = true;

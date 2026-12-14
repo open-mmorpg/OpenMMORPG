@@ -22,10 +22,21 @@ namespace LiteNetLibManager
         [NonSerialized]
         [Range(0, 50)]
         public byte redundancyCount = 2;
+        /// <summary>
+        /// The shortest time in seconds between two updates of this field which the server sends to clients.
+        /// With 0 a change is sent in the next sync pass. With more, a change which comes sooner than that after
+        /// the last update waits until the time has passed, and what is sent then is the value of that moment.
+        /// It does not slow what the server has: the server takes every change of a `ClientMulticast` field
+        /// from its owner, and only passes them on to the other clients less often
+        /// </summary>
+        [NonSerialized]
+        public float serverSendInterval = 0f;
 
         protected bool _latestChangeSyncedFromOwner = false;
         protected uint _latestReceiveTick = 0;
         protected byte _currentRedundancy = 0;
+        protected bool _hasServerSendTick = false;
+        protected uint _serverSendTick = 0;
 
         public abstract Type GetFieldType();
 
@@ -68,6 +79,16 @@ namespace LiteNetLibManager
             }
             // If value was synced from owner client, then don't sync back to the client
             return _latestChangeSyncedFromOwner ? ServerSyncAudience.SubscribersButOwner : ServerSyncAudience.Subscribers;
+        }
+
+        internal override sealed bool IsServerDeltaHeld(uint tick)
+        {
+            if (serverSendInterval <= 0f || !_hasServerSendTick)
+                return false;
+            // 0.2 seconds of 0.05 second ticks is 4 ticks, whichever side of 4 the division lands on
+            int intervalTicks = Mathf.RoundToInt(serverSendInterval / Manager.LogicUpdater.DeltaTimeF);
+            // Unsigned: a tick before the last update's (a restarted clock) does not hold it
+            return tick - _serverSendTick < intervalTicks;
         }
 
         internal override sealed bool CanSyncFromOwnerClient()
@@ -138,12 +159,23 @@ namespace LiteNetLibManager
         {
             if (isBaseLine)
             {
+                // A base-line which carried a change counts as an update of it: the next one waits from here
+                if (_currentRedundancy > 0)
+                {
+                    _hasServerSendTick = true;
+                    _serverSendTick = tick;
+                }
                 _currentRedundancy = 0;
                 UnregisterUpdating();
                 return;
             }
-            if (_currentRedundancy > 0)
+            // A delta which was kept back was not sent, so it has all of its sends left
+            if (_currentRedundancy > 0 && !IsServerDeltaHeld(tick))
+            {
                 _currentRedundancy--;
+                _hasServerSendTick = true;
+                _serverSendTick = tick;
+            }
         }
     }
 
@@ -320,6 +352,8 @@ namespace LiteNetLibManager
             _latestChangeSyncedFromOwner = false;
             _latestReceiveTick = 0;
             _currentRedundancy = 0;
+            _hasServerSendTick = false;
+            _serverSendTick = 0;
             UnregisterUpdating();
         }
     }

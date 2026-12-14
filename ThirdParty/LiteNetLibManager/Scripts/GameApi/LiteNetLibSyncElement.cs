@@ -55,6 +55,15 @@ namespace LiteNetLibManager
             return Identity.Subscribers.Contains(player.ConnectionId);
         }
 
+        /// <summary>
+        /// Does the server keep this element's delta back in the sync pass of this tick? It is asked for an
+        /// element which has a delta to send, and one which is kept back stays as it is for a later pass
+        /// </summary>
+        internal virtual bool IsServerDeltaHeld(uint tick)
+        {
+            return false;
+        }
+
         internal virtual bool CanSendQueuedToClient(LiteNetLibPlayer player)
         {
             return true;

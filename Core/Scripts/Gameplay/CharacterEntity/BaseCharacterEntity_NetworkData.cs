@@ -122,6 +122,12 @@ namespace MultiplayerARPG
         public const float LOOK_SYNC_DEADBAND_TAN_SQR = 0.00436f * 0.00436f;
         // A look change inside the deadband still goes out once none was sent for this long, so the server gets the settled aim
         public const float LOOK_SYNC_SETTLE_DURATION = 0.25f;
+        // The server passes a character's aim and look position on to other clients at most once in this many
+        // seconds. The server itself has every change, and an attack or a skill sends its aim with its trigger
+        // (SimulateActionTriggerData), so only what another client shows of them between attacks is this coarse
+        public const float AIM_AND_LOOK_RELAY_INTERVAL = 0.2f;
+        private RelayedVector3Smoother _smoothedLookPosition;
+        private RelayedAimPositionSmoother _smoothedAimPosition;
         private float _lookSyncTime;
 
         public float Pitch
@@ -167,6 +173,34 @@ namespace MultiplayerARPG
             set
             {
                 aimPosition.Value = value;
+            }
+        }
+        /// <summary>
+        /// <see cref="LookPosition"/> to show on a client for a character which is not its own. That client gets
+        /// a new look position a few times a second (<see cref="AIM_AND_LOOK_RELAY_INTERVAL"/>): this one moves
+        /// from each to the next and does not jump, and is up to that interval behind. On the server and on the
+        /// client which owns the character it is the look position itself
+        /// </summary>
+        public Vector3 SmoothedLookPosition
+        {
+            get
+            {
+                if (IsServer || IsOwnerClient)
+                    return lookPosition.Value;
+                return _smoothedLookPosition.GetValue(Time.unscaledTime);
+            }
+        }
+        /// <summary>
+        /// <see cref="AimPosition"/> to show on a client for a character which is not its own, in the way of
+        /// <see cref="SmoothedLookPosition"/>. An attack or a skill does not use it: its trigger has the aim
+        /// </summary>
+        public AimPosition SmoothedAimPosition
+        {
+            get
+            {
+                if (IsServer || IsOwnerClient)
+                    return aimPosition.Value;
+                return _smoothedAimPosition.GetValue(Time.unscaledTime);
             }
         }
 
@@ -370,6 +404,7 @@ namespace MultiplayerARPG
             isWeaponsSheathed.syncMode = LiteNetLibSyncFieldMode.ClientMulticast;
             pitch.syncMode = LiteNetLibSyncFieldMode.ServerToClients;
             aimPosition.syncMode = LiteNetLibSyncFieldMode.ClientMulticast;
+            aimPosition.serverSendInterval = AIM_AND_LOOK_RELAY_INTERVAL;
             targetEntityId.syncMode = LiteNetLibSyncFieldMode.ServerToClients;
             mount.syncMode = LiteNetLibSyncFieldMode.ServerToOwnerClient;
             summoner.syncMode = LiteNetLibSyncFieldMode.ServerToClients;
@@ -539,12 +574,27 @@ namespace MultiplayerARPG
 
         private void OnLookPositionChange(bool isInitial, Vector3 oldLookPosition, Vector3 lookPosition)
         {
+            if (!IsServer && !IsOwnerClient)
+            {
+                // The first one has nowhere to come from: a look position which was never set is zero
+                if (isInitial || oldLookPosition == Vector3.zero)
+                    _smoothedLookPosition.SnapTo(lookPosition);
+                else
+                    _smoothedLookPosition.MoveTo(lookPosition, Time.unscaledTime, AIM_AND_LOOK_RELAY_INTERVAL);
+            }
             if (onLookPositionChange != null)
                 onLookPositionChange.Invoke(this, oldLookPosition, lookPosition);
         }
 
         private void OnAimPositionChange(bool isInitial, AimPosition oldAimPosition, AimPosition aimPosition)
         {
+            if (!IsServer && !IsOwnerClient)
+            {
+                if (isInitial)
+                    _smoothedAimPosition.SnapTo(aimPosition);
+                else
+                    _smoothedAimPosition.MoveTo(aimPosition, Time.unscaledTime, AIM_AND_LOOK_RELAY_INTERVAL);
+            }
             if (onAimPositionChange != null)
                 onAimPositionChange.Invoke(this, oldAimPosition, aimPosition);
         }
