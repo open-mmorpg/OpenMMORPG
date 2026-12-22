@@ -21,7 +21,7 @@ namespace MultiplayerARPG
 
         public async void Play(Vector3 position, Quaternion rotation)
         {
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             GameEffect tempPrefab = null;
 #if !EXCLUDE_PREFAB_REFS || DISABLE_ADDRESSABLES
             tempPrefab = effect;

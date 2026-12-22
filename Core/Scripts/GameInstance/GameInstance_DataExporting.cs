@@ -112,6 +112,8 @@ namespace MultiplayerARPG
                 defaultWeaponItem = ScriptableObject.CreateInstance<Item>()
                     .GenerateDefaultItem(DefaultWeaponType);
                 haveToClearDefaultWeaponItem = true;
+                // Created after the database loaded, so register it here or CreateDefaultWeapon can't find it
+                AddItems(defaultWeaponItem);
             }
 
             bool haveToClearDefaultDamageElement = false;

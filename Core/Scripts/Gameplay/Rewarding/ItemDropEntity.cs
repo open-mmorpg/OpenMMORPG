@@ -293,7 +293,7 @@ namespace MultiplayerARPG
 
         protected virtual async void OnItemDropDataChange(bool isInitial, ItemDropData oldItemDropData, ItemDropData itemDropData)
         {
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             // Instantiate model at clients
             if (!IsClient)
                 return;

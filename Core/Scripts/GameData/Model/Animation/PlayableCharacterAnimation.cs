@@ -134,7 +134,7 @@ namespace MultiplayerARPG.GameData.Model.Playables
         // whenever DISABLE_ADDRESSABLES or UNITY_SERVER compiles that branch out.
         public UniTask<AudioClip> GetRandomAudioClip()
         {
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             AudioClip[] tempAudioClips = null;
 #if !EXCLUDE_PREFAB_REFS || DISABLE_ADDRESSABLES
             tempAudioClips = audioClips;

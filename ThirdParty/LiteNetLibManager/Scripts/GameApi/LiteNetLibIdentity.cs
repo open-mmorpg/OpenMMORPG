@@ -195,7 +195,7 @@ namespace LiteNetLibManager
         /// This will be used while `IsHide` is `TRUE` to allow some connections to subscribe this networked object
         /// </summary>
         public HashSet<long> HideExceptions { get; } = new HashSet<long>();
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
         private HashSet<Renderer> _hiddingRenderers = new HashSet<Renderer>();
         private HashSet<AudioSource> _hiddingAudioSources = new HashSet<AudioSource>();
 #endif
@@ -921,7 +921,7 @@ namespace LiteNetLibManager
                 Behaviours[loopCounter].OnServerSubscribingAdded();
             }
             onServerSubscribingAdded?.Invoke();
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
                 return;
             // Reset renderers/audio sources
@@ -948,7 +948,7 @@ namespace LiteNetLibManager
                 Behaviours[loopCounter].OnServerSubscribingRemoved();
             }
             onServerSubscribingRemoved?.Invoke();
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
                 return;
             // Reset renderers/audio sources
@@ -1107,7 +1107,7 @@ namespace LiteNetLibManager
                     Behaviours[loopCounter].OnIdentityDestroy();
                 }
             }
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             _hiddingRenderers.Clear();
             _hiddingAudioSources.Clear();
 #endif

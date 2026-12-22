@@ -98,7 +98,7 @@ namespace MultiplayerARPG
                 return default;
 
             HashSet<uint> hitObjects = new HashSet<uint>();
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             bool isPlayImpactEffects = isClient && impactEffects != null;
             string tempTag;
 #endif
@@ -170,7 +170,7 @@ namespace MultiplayerARPG
                     hitRegData.HitOrigin = tempDamageableHitBox.CacheTransform.position;
                     attacker.CallCmdPerformHitRegValidation(hitRegData);
                 }
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
                 // Instantiate impact effects
                 if (isPlayImpactEffects)
                 {
@@ -196,7 +196,7 @@ namespace MultiplayerARPG
                     hitRegData.HitOrigin = tempDamageTakenTarget.CacheTransform.position;
                     attacker.CallCmdPerformHitRegValidation(hitRegData);
                 }
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
                 // Instantiate impact effects
                 if (isPlayImpactEffects)
                 {
@@ -209,7 +209,7 @@ namespace MultiplayerARPG
             return default;
         }
 
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
         protected void PlayMeleeImpactEffect(BaseCharacterEntity attacker, string tag, Vector3 damagePosition, DamageableHitBox hitBox)
         {
             if (impactEffects == null)
@@ -224,7 +224,7 @@ namespace MultiplayerARPG
         }
 #endif
 
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
         protected void PlayMeleeImpactEffect(BaseCharacterEntity attacker, string tag, Vector3 damagePosition, Vector3 hitPoint)
         {
             if (impactEffects == null)

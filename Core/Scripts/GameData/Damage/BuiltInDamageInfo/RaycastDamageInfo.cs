@@ -182,7 +182,7 @@ namespace MultiplayerARPG
             }
 
             float projectileDistance = missileDistance;
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             bool isPlayImpactEffects = isClient && impactEffects != null;
             List<ImpactEffectPlayingData> impactEffectsData = new List<ImpactEffectPlayingData>();
 #endif
@@ -227,7 +227,7 @@ namespace MultiplayerARPG
                         , tempHitDistance
                         , ref pierceThroughEntities
                         , tempHitPoint
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
                         , tempHitNormal
                         , isPlayImpactEffects
                         , impactEffectsData
@@ -264,7 +264,7 @@ namespace MultiplayerARPG
                     , tempHitDistance
                     , ref pierceThroughEntities
                     , tempHitPoint
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
                     , tempHitNormal
                     , isPlayImpactEffects
                     , impactEffectsData
@@ -275,7 +275,7 @@ namespace MultiplayerARPG
             // Also resolve the unset distance when the raycast hits nothing.
             if (projectileDistance <= 0f)
                 projectileDistance = missileDistance;
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             // Spawn projectile effect, it will move to target but it won't apply damage because it is just effect
             if (isClient)
                 PlayProjectileEffectAtEffectTransform(attacker, isLeftHand, damagePosition, damageDirection, damageRotation, projectileDistance, impactEffectsData);
@@ -300,7 +300,7 @@ namespace MultiplayerARPG
             , float tempHitDistance
             , ref byte pierceThroughEntities
             , Vector3 tempHitPoint
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             , Vector3 tempHitNormal
             , bool isPlayImpactEffects
             , List<ImpactEffectPlayingData> impactEffectsData
@@ -320,7 +320,7 @@ namespace MultiplayerARPG
                     return false;
                 }
 
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
                 // Hit wall... so play impact effects and update piercing
                 // Prepare data to instantiate impact effects
                 if (isPlayImpactEffects)
@@ -373,7 +373,7 @@ namespace MultiplayerARPG
                 attacker.CallCmdPerformHitRegValidation(hitRegData);
             }
 
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             // Prepare data to instantiate impact effects
             if (isPlayImpactEffects)
             {
@@ -397,7 +397,7 @@ namespace MultiplayerARPG
             return false;
         }
 
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
         private void PlayProjectileEffectAtEffectTransform(BaseCharacterEntity attacker, bool isLeftHand, Vector3 damagePosition, Vector3 damageDirection, Quaternion damageRotation, float projectileDistance, List<ImpactEffectPlayingData> impactEffectsData)
         {
             if (GameInstance.Singleton.DimensionType == DimensionType.Dimension3D)
@@ -411,7 +411,7 @@ namespace MultiplayerARPG
         }
 #endif
 
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
         private async void PlayProjectileEffect(Vector3 damagePosition, Quaternion damageRotation, float projectileDistance, List<ImpactEffectPlayingData> impactEffectsData)
         {
             ProjectileEffect loadedProjectileEffect;
@@ -431,7 +431,7 @@ namespace MultiplayerARPG
         }
 #endif
 
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
         private string GetImpactEffectTag(GameObject gameObject)
         {
             if (gameObject.TryGetComponent(out Collider collider) && collider.sharedMaterial != null)
