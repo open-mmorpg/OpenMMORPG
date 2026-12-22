@@ -299,6 +299,8 @@ namespace MultiplayerARPG
                 case PlayerDropItemMode.DropOnGround:
                     // Drop item to the ground
                     droppingItem.amount = amount;
+                    if (this is IPlayerCharacterData droppingPlayer)
+                        GameInstance.ServerLogHandlers.LogDropItem(droppingPlayer, droppingItem, amount);
                     if (CurrentGameInstance.canPickupItemsWhichDropsByPlayersImmediately)
                         ItemDropEntity.Drop(this, RewardGivenType.PlayerDrop, droppingItem, System.Array.Empty<string>()).Forget();
                     else

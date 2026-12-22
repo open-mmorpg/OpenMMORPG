@@ -53,6 +53,8 @@ namespace MultiplayerARPG
 
         public void LogExchangeDealingItemsAndGold(IPlayerCharacterData playerCharacter, IPlayerCharacterData dealingCharacter, int dealingGold, IList<CharacterItem> dealingItems) { }
 
+        public void LogDropItem(IPlayerCharacterData character, CharacterItem item, int amount) { }
+
         public void LogRewardItem(IPlayerCharacterData character, RewardGivenType givenType, BaseItem item, int amount) { }
         public void LogRewardItem(IPlayerCharacterData character, RewardGivenType givenType, CharacterItem item) { }
         public void LogRewardGold(IPlayerCharacterData character, RewardGivenType givenType, int gold) { }
@@ -71,8 +73,8 @@ namespace MultiplayerARPG
         public void LogQuestAbandon(IPlayerCharacterData character, Quest quest) { }
         public void LogQuestComplete(IPlayerCharacterData character, Quest quest, byte selectedRewardIndex) { }
 
-        public void LogMoveItemFromStorage(IPlayerCharacterData character, StorageId storageId, bool storageIsLimitWeight, float storageWeightLimit, bool storageIsLimitSlot, int storageSlotLimit, IList<CharacterItem> storageItems, int storageItemIndex, int storageItemAmount, InventoryType inventoryType, int inventoryItemIndex, byte equipSlotIndexOrWeaponSet, bool success, UITextKeys gameMessage) { }
-        public void LogMoveItemToStorage(IPlayerCharacterData character, StorageId storageId, bool storageIsLimitWeight, float storageWeightLimit, bool storageIsLimitSlot, int storageSlotLimit, IList<CharacterItem> storageItems, int storageItemIndex, InventoryType inventoryType, int inventoryItemIndex, int inventoryItemAmount, byte equipSlotIndexOrWeaponSet, bool success, UITextKeys gameMessage) { }
+        public void LogMoveItemFromStorage(IPlayerCharacterData character, StorageId storageId, bool storageIsLimitWeight, float storageWeightLimit, bool storageIsLimitSlot, int storageSlotLimit, IList<CharacterItem> storageItems, int storageItemIndex, int storageItemAmount, InventoryType inventoryType, int inventoryItemIndex, byte equipSlotIndexOrWeaponSet, bool success, UITextKeys gameMessage, CharacterItem movedItem = default) { }
+        public void LogMoveItemToStorage(IPlayerCharacterData character, StorageId storageId, bool storageIsLimitWeight, float storageWeightLimit, bool storageIsLimitSlot, int storageSlotLimit, IList<CharacterItem> storageItems, int storageItemIndex, InventoryType inventoryType, int inventoryItemIndex, int inventoryItemAmount, byte equipSlotIndexOrWeaponSet, bool success, UITextKeys gameMessage, CharacterItem movingItem = default) { }
         public void LogSwapOrMergeStorageItem(IPlayerCharacterData character, StorageId storageId, bool storageIsLimitSlot, int storageSlotLimit, IList<CharacterItem> storageItems, int fromIndex, int toIndex, bool success, UITextKeys gameMessage) { }
     }
 }
