@@ -1003,7 +1003,9 @@ namespace MultiplayerARPG
             int count = PhysicUtils.SceneOf(this).Raycast(origin, delta.normalized, s_losHits, distance, CurrentGameInstance.GetTargetLayerMask(), QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; ++i)
             {
-                if (IsLineOfSightBlocker(s_losHits[i].collider, targetTransform, EntityTransform))
+                // A hit on a copy in another physics scene must be judged as the collider it stands in for
+                Collider hitCollider = PhysicFunctions.colliderResolver != null ? PhysicFunctions.colliderResolver(s_losHits[i].collider) : s_losHits[i].collider;
+                if (IsLineOfSightBlocker(hitCollider, targetTransform, EntityTransform))
                     return false;
             }
             return true;

@@ -56,6 +56,8 @@ namespace MultiplayerARPG.MMO
         // entries are removed when that connection disconnects (before its ID can be reused)
         private Dictionary<string, SocialCharacterData> _mapUsersByUserId = new Dictionary<string, SocialCharacterData>();
         private Dictionary<string, long> _mapUserConnectionIds = new Dictionary<string, long>();
+        public IReadOnlyDictionary<string, SocialCharacterData> MapUsersByUserId => _mapUsersByUserId;
+        public IReadOnlyDictionary<string, long> MapUserConnectionIds => _mapUserConnectionIds;
 
         // Which connections are served, see `ServerPeerGate`: a connection is a server of this deployment
         // once it registered with a valid hash, until then only its register request is read
