@@ -84,15 +84,16 @@ namespace MultiplayerARPG
             Sp("LogKilled", "killer");
             Sp("LogCraftItem", "item", null, null, "amount", "gold");
             Sp("LogDismantleItems", "item", null, null, "level", "amount");
-            Sp("LogRefine", "item", null, null, "level", "enhancers", "result(1=ok,2=destroyed)", null, null, "successBonus", null, "returning");
-            Sp("LogRepair", "item", null, null, "level");
+            Sp("LogRefine", "item", null, null, "level", "enhancers", "result(1=ok,2=destroyed)", "gold", "returnedGold", "successBonus", null, "returning");
+            Sp("LogRepair", "item", null, null, "level", "gold");
             Sp("LogEnhanceSocketItem", "item", "enhancer"); Sp("LogRemoveEnhancerFromItem", "item", "returned");
             Sp("LogItemDurabilityChanged", "item", null, null, null, null, null, null, null, "durability", "oldDurability", "destroyed");
             Sp("LogBuyVendingItem", "item", "sellerId", "sellerName", "amount", "price");
             Sp("LogSellVendingItem", "item", "buyerId", "buyerName", "amount", "price");
             Sp("LogExchangeDealingItemsAndGold", null, "withId", "withName", "gold", "itemCount");
             Sp("DealingItem", "item", "withId", "withName", "amount", "level");
-            Sp("LogBuyNpcItem", "item", null, null, "level", "amount"); Sp("LogSellNpcItem", "item", null, null, "level", "amount");
+            Sp("LogBuyNpcItem", "item", null, null, "level", "amount", "gold", "count"); Sp("LogSellNpcItem", "item", null, null, "level", "amount", "gold");
+            Sp("LogDropItem", "item", null, null, "level", "amount");
             Sp("LogRewardItem", "item", null, null, "given:RewardGivenType", "amount", "level");
             Sp("LogRewardGold", null, null, null, "given:RewardGivenType", "gold");
             Sp("LogRewardExp", null, null, null, "given:RewardGivenType", "exp", null, null, null, null, null, "levelUp");
@@ -100,8 +101,8 @@ namespace MultiplayerARPG
             Sp("LogAddAttribute", "attribute", null, null, "added", "total"); Sp("LogResetAttributes");
             Sp("LogAddSkill", "skill", null, null, "added", "level"); Sp("LogResetSkills");
             Sp("LogQuestAccept", "quest"); Sp("LogQuestAbandon", "quest"); Sp("LogQuestComplete", "quest", null, null, "rewardIndex");
-            Sp("LogMoveItemFromStorage", "storageOwner", null, null, "storage:StorageType", "storageIndex", "inventoryIndex", "amount", "message:UITextKeys", null, null, "success");
-            Sp("LogMoveItemToStorage", "storageOwner", null, null, "storage:StorageType", "storageIndex", "inventoryIndex", "amount", "message:UITextKeys", null, null, "success");
+            Sp("LogMoveItemFromStorage", "storageOwner", "item", null, "storage:StorageType", "storageIndex", "inventoryIndex", "amount", "message:UITextKeys", null, null, "success");
+            Sp("LogMoveItemToStorage", "storageOwner", "item", null, "storage:StorageType", "storageIndex", "inventoryIndex", "amount", "message:UITextKeys", null, null, "success");
             Sp("LogSwapOrMergeStorageItem", "storageOwner", null, null, "storage:StorageType", "from", "to", null, "message:UITextKeys", null, null, "success");
             Sp("LogDropped", null, null, null, "count");
         }
@@ -464,6 +465,7 @@ namespace MultiplayerARPG
             Volatile.Write(ref _head, head + 1);
         }
 
+        private static int ClampInt(long v) { return (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, v)); }
         private bool On(ServerLogCategories cat) { return (enabledCategories & cat) != 0; }
         private static string IdOf(BaseGameData data) { return data ? data.Id : null; }
         private static string ItemKey(CharacterItem item) { var it = item.GetItem(); return it ? it.Id : null; }
@@ -531,9 +533,10 @@ namespace MultiplayerARPG
         }
         public void LogRefine(IPlayerCharacterData c, CharacterItem refinedItem, IList<BaseItem> enhancerItems, float increaseSuccessRate, float decreaseRequireGoldRate, float chanceToNotDecreaseLevels, float chanceToNotDestroyItem, bool isSuccess, bool isDestroy, ItemRefineLevel itemRefineLevel, bool isReturning, ItemRefineFailReturning itemRefineFailReturning)
         {
-            if (!On(ServerLogCategories.Item)) return; Add(ServerLogCategories.Item, nameof(LogRefine), c, ItemKey(refinedItem), null, null, refinedItem.level, enhancerItems != null ? enhancerItems.Count : 0, (isSuccess ? 1 : 0) | (isDestroy ? 2 : 0), 0, 0, increaseSuccessRate, 0f, isReturning);
+            if (!On(ServerLogCategories.Item)) return; Add(ServerLogCategories.Item, nameof(LogRefine), c, ItemKey(refinedItem), null, null, refinedItem.level, enhancerItems != null ? enhancerItems.Count : 0, (isSuccess ? 1 : 0) | (isDestroy ? 2 : 0),
+                ClampInt(GameInstance.Singleton.GameplayRule.GetRefineItemRequireGold(c, itemRefineLevel, decreaseRequireGoldRate)), isReturning && itemRefineFailReturning != null ? itemRefineFailReturning.returnGold : 0, increaseSuccessRate, 0f, isReturning);
         }
-        public void LogRepair(IPlayerCharacterData c, CharacterItem repairedItem, ItemRepairPrice price) { if (!On(ServerLogCategories.Item)) return; Add(ServerLogCategories.Item, nameof(LogRepair), c, ItemKey(repairedItem), null, null, repairedItem.level); }
+        public void LogRepair(IPlayerCharacterData c, CharacterItem repairedItem, ItemRepairPrice price) { if (!On(ServerLogCategories.Item)) return; Add(ServerLogCategories.Item, nameof(LogRepair), c, ItemKey(repairedItem), null, null, repairedItem.level, price != null ? price.RequireGold : 0); }
         public void LogEnhanceSocketItem(IPlayerCharacterData c, CharacterItem enhancedItem, BaseItem enhancerItem) { if (!On(ServerLogCategories.Item)) return; Add(ServerLogCategories.Item, nameof(LogEnhanceSocketItem), c, ItemKey(enhancedItem), IdOf(enhancerItem)); }
         public void LogRemoveEnhancerFromItem(IPlayerCharacterData c, CharacterItem enhancedItem, BaseItem returnEnhancerItem) { if (!On(ServerLogCategories.Item)) return; Add(ServerLogCategories.Item, nameof(LogRemoveEnhancerFromItem), c, ItemKey(enhancedItem), IdOf(returnEnhancerItem)); }
         public void LogItemDurabilityChanged(IPlayerCharacterData c, CharacterItem item, float oldDurability, float newDurability, bool destroyed) { if (!destroyed) return; if (!On(ServerLogCategories.Item)) return; Add(ServerLogCategories.Item, nameof(LogItemDurabilityChanged), c, ItemKey(item), null, null, 0, 0, 0, 0, 0, newDurability, oldDurability, destroyed); }
@@ -549,8 +552,23 @@ namespace MultiplayerARPG
             for (int i = 0; i < dealingItems.Count; ++i)
                 Add(ServerLogCategories.Trade, "DealingItem", c, ItemKey(dealingItems[i]), dealing?.Id, dealing?.CharacterName, dealingItems[i].amount, dealingItems[i].level);
         }
-        public void LogBuyNpcItem(IPlayerCharacterData c, NpcSellItem sellItem, int amount) { if (!On(ServerLogCategories.Trade)) return; Add(ServerLogCategories.Trade, nameof(LogBuyNpcItem), c, IdOf(sellItem.item), null, null, sellItem.level, amount); }
-        public void LogSellNpcItem(IPlayerCharacterData c, CharacterItem item, int amount) { if (!On(ServerLogCategories.Trade)) return; Add(ServerLogCategories.Trade, nameof(LogSellNpcItem), c, ItemKey(item), null, null, item.level, amount); }
+        public void LogBuyNpcItem(IPlayerCharacterData c, NpcSellItem sellItem, int amount)
+        {
+            if (!On(ServerLogCategories.Trade)) return;
+            // Same price the shop charged: sell price plus the character's buy rate, per purchase. count = items received (purchases x stack size).
+            long gold = (long)Mathf.CeilToInt(sellItem.sellPrice * (1f + c.GetCaches().BuyItemPriceRate)) * amount;
+            long count = (long)amount * (sellItem.amount > 0 ? sellItem.amount : (sellItem.item ? sellItem.item.MaxStack : 1));
+            Add(ServerLogCategories.Trade, nameof(LogBuyNpcItem), c, IdOf(sellItem.item), null, null, sellItem.level, amount, ClampInt(gold), ClampInt(count));
+        }
+        public void LogSellNpcItem(IPlayerCharacterData c, CharacterItem item, int amount)
+        {
+            if (!On(ServerLogCategories.Trade)) return;
+            var data = item.GetItem(); // gold the NPC paid, same formula as BaseGameplayRule.IncreaseCurrenciesWhenSellItem
+            long gold = data ? (long)Mathf.CeilToInt(data.SellPrice * (1f + c.GetCaches().SellItemPriceRate)) * amount : 0;
+            Add(ServerLogCategories.Trade, nameof(LogSellNpcItem), c, ItemKey(item), null, null, item.level, amount, ClampInt(gold));
+        }
+
+        public void LogDropItem(IPlayerCharacterData c, CharacterItem item, int amount) { if (!On(ServerLogCategories.Item)) return; Add(ServerLogCategories.Item, nameof(LogDropItem), c, ItemKey(item), null, null, item.level, amount); }
 
         // Reward
         public void LogRewardItem(IPlayerCharacterData c, RewardGivenType t, BaseItem item, int amount) { if (!On(ServerLogCategories.Reward)) return; Add(ServerLogCategories.Reward, nameof(LogRewardItem), c, IdOf(item), null, null, (int)t, amount); }
@@ -572,13 +590,13 @@ namespace MultiplayerARPG
         public void LogQuestComplete(IPlayerCharacterData c, Quest quest, byte selectedRewardIndex) { if (!On(ServerLogCategories.Quest)) return; Add(ServerLogCategories.Quest, nameof(LogQuestComplete), c, IdOf(quest), null, null, selectedRewardIndex); }
 
         // Storage
-        public void LogMoveItemFromStorage(IPlayerCharacterData c, StorageId storageId, bool storageIsLimitWeight, float storageWeightLimit, bool storageIsLimitSlot, int storageSlotLimit, IList<CharacterItem> storageItems, int storageItemIndex, int storageItemAmount, InventoryType inventoryType, int inventoryItemIndex, byte equipSlotIndexOrWeaponSet, bool success, UITextKeys gameMessage)
+        public void LogMoveItemFromStorage(IPlayerCharacterData c, StorageId storageId, bool storageIsLimitWeight, float storageWeightLimit, bool storageIsLimitSlot, int storageSlotLimit, IList<CharacterItem> storageItems, int storageItemIndex, int storageItemAmount, InventoryType inventoryType, int inventoryItemIndex, byte equipSlotIndexOrWeaponSet, bool success, UITextKeys gameMessage, CharacterItem movedItem = default)
         {
-            Add(ServerLogCategories.Storage, nameof(LogMoveItemFromStorage), c, storageId.storageOwnerId, null, null, (int)storageId.storageType, storageItemIndex, inventoryItemIndex, storageItemAmount, (int)gameMessage, 0f, 0f, success);
+            Add(ServerLogCategories.Storage, nameof(LogMoveItemFromStorage), c, storageId.storageOwnerId, success ? ItemKey(movedItem) : null, null, (int)storageId.storageType, storageItemIndex, inventoryItemIndex, storageItemAmount, (int)gameMessage, 0f, 0f, success);
         }
-        public void LogMoveItemToStorage(IPlayerCharacterData c, StorageId storageId, bool storageIsLimitWeight, float storageWeightLimit, bool storageIsLimitSlot, int storageSlotLimit, IList<CharacterItem> storageItems, int storageItemIndex, InventoryType inventoryType, int inventoryItemIndex, int inventoryItemAmount, byte equipSlotIndexOrWeaponSet, bool success, UITextKeys gameMessage)
+        public void LogMoveItemToStorage(IPlayerCharacterData c, StorageId storageId, bool storageIsLimitWeight, float storageWeightLimit, bool storageIsLimitSlot, int storageSlotLimit, IList<CharacterItem> storageItems, int storageItemIndex, InventoryType inventoryType, int inventoryItemIndex, int inventoryItemAmount, byte equipSlotIndexOrWeaponSet, bool success, UITextKeys gameMessage, CharacterItem movingItem = default)
         {
-            Add(ServerLogCategories.Storage, nameof(LogMoveItemToStorage), c, storageId.storageOwnerId, null, null, (int)storageId.storageType, storageItemIndex, inventoryItemIndex, inventoryItemAmount, (int)gameMessage, 0f, 0f, success);
+            Add(ServerLogCategories.Storage, nameof(LogMoveItemToStorage), c, storageId.storageOwnerId, success ? ItemKey(movingItem) : null, null, (int)storageId.storageType, storageItemIndex, inventoryItemIndex, inventoryItemAmount, (int)gameMessage, 0f, 0f, success);
         }
         public void LogSwapOrMergeStorageItem(IPlayerCharacterData c, StorageId storageId, bool storageIsLimitSlot, int storageSlotLimit, IList<CharacterItem> storageItems, int fromIndex, int toIndex, bool success, UITextKeys gameMessage)
         {

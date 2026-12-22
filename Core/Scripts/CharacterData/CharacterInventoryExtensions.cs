@@ -19,6 +19,8 @@ namespace MultiplayerARPG
             byte equipSlotIndexOrWeaponSet,
             out UITextKeys gameMessage)
         {
+            // What leaves the storage, for the log (the slot is validated below)
+            CharacterItem movedItem = storageItemIndex >= 0 && storageItemIndex < storageItems.Count ? storageItems[storageItemIndex] : default;
             // Prepare item data
             switch (inventoryType)
             {
@@ -99,7 +101,7 @@ namespace MultiplayerARPG
             storageItems.FillEmptySlots(storageIsLimitSlot, storageSlotLimit);
             playerCharacter.FillEmptySlots();
             gameMessage = UITextKeys.NONE;
-            GameInstance.ServerLogHandlers.LogMoveItemFromStorage(playerCharacter, storageId, storageIsLimitWeight, storageWeightLimit, storageIsLimitSlot, storageSlotLimit, storageItems, storageItemIndex, storageItemAmount, inventoryType, inventoryItemIndex, equipSlotIndexOrWeaponSet, true, gameMessage);
+            GameInstance.ServerLogHandlers.LogMoveItemFromStorage(playerCharacter, storageId, storageIsLimitWeight, storageWeightLimit, storageIsLimitSlot, storageSlotLimit, storageItems, storageItemIndex, storageItemAmount, inventoryType, inventoryItemIndex, equipSlotIndexOrWeaponSet, true, gameMessage, movedItem);
             return true;
         }
 
@@ -281,7 +283,7 @@ namespace MultiplayerARPG
             storageItems.FillEmptySlots(storageIsLimitSlot, storageSlotLimit);
             playerCharacter.FillEmptySlots();
             gameMessage = UITextKeys.NONE;
-            GameInstance.ServerLogHandlers.LogMoveItemToStorage(playerCharacter, storageId, storageIsLimitWeight, storageWeightLimit, storageIsLimitSlot, storageSlotLimit, storageItems, storageItemIndex, inventoryType, inventoryItemIndex, inventoryItemAmount, equipSlotIndexOrWeaponSet, true, gameMessage);
+            GameInstance.ServerLogHandlers.LogMoveItemToStorage(playerCharacter, storageId, storageIsLimitWeight, storageWeightLimit, storageIsLimitSlot, storageSlotLimit, storageItems, storageItemIndex, inventoryType, inventoryItemIndex, inventoryItemAmount, equipSlotIndexOrWeaponSet, true, gameMessage, movingItem);
             return true;
         }
 
