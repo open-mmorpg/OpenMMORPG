@@ -44,7 +44,7 @@ namespace MultiplayerARPG
 #pragma warning disable CS1998
         public async void Play(AudioSource source)
         {
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             AudioClip clip;
 #if !DISABLE_ADDRESSABLES
             clip = await AddressableAudioClip.GetOrLoadObjectAsyncOrUseAsset(AudioClip);

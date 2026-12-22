@@ -51,7 +51,7 @@ namespace MultiplayerARPG
 
         public void PrepareTransforms(Animator src, Animator dst)
         {
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             if (src == null || dst == null)
                 return;
 

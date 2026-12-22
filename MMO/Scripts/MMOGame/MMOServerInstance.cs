@@ -855,6 +855,10 @@ namespace MultiplayerARPG.MMO
         private void OnDestroy()
         {
             Application.wantsToQuit -= Application_wantsToQuit;
+#if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
+            // The event is static: without this, loading game data after play mode calls into the destroyed instance
+            GameInstance.OnGameDataLoadedEvent -= OnGameDataLoaded;
+#endif
         }
 
         private bool Application_wantsToQuit()

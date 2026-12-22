@@ -49,7 +49,7 @@ namespace LiteNetLibManager
 #endif
 #endif
 
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             total += clientOnlyScenes.Length;
 #if !DISABLE_ADDRESSABLES
             total += clientOnlyAddressableScenes.Length;
@@ -82,7 +82,7 @@ namespace LiteNetLibManager
 #endif
                 loadCount);
 #endif
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             loadCount = await LoadAll(manager, sceneName, isOnline,
                 clientOnlyScenes,
 #if !DISABLE_ADDRESSABLES

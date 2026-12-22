@@ -87,7 +87,7 @@ namespace MultiplayerARPG
             get
             {
                 List<IPoolDescriptor> effects = new List<IPoolDescriptor>();
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
                 if (poolingWeaponLaunchEffects != null && poolingWeaponLaunchEffects.Length > 0)
                 {
                     foreach (GameEffectPoolContainer container in poolingWeaponLaunchEffects)
@@ -148,7 +148,7 @@ namespace MultiplayerARPG
 
         protected virtual void OnEnable()
         {
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             if (weaponLaunchEffects != null && weaponLaunchEffects.Length > 0)
             {
                 foreach (GameEffect weaponLaunchEffect in weaponLaunchEffects)
@@ -170,7 +170,7 @@ namespace MultiplayerARPG
             if (!gameObject.activeInHierarchy)
                 return;
 
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             // Play effects at clients only
             if (BaseGameNetworkManager.Singleton.IsClientConnected)
             {
@@ -203,7 +203,7 @@ namespace MultiplayerARPG
         [ContextMenu("Set `missileDamageTransform` as `poolingWeaponLaunchEffects` container")]
         public void SetMissileDamageTransformAsPoolingEffectsContainer()
         {
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             if (poolingWeaponLaunchEffects != null && poolingWeaponLaunchEffects.Length > 0)
             {
                 for (int i = 0; i < poolingWeaponLaunchEffects.Length; ++i)

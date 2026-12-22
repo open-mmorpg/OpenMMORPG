@@ -19,7 +19,7 @@ namespace MultiplayerARPG
 
         public async void GetInstance()
         {
-#if !UNITY_SERVER
+#if UNITY_EDITOR || !UNITY_SERVER
             GameEffect tempPrefab = null;
 #if !EXCLUDE_PREFAB_REFS || DISABLE_ADDRESSABLES
             tempPrefab = prefab;
