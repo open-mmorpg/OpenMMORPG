@@ -1,5 +1,6 @@
 #if !DISABLE_ADDRESSABLES
 using Insthync.AddressableAssetTools;
+using System;
 using UnityEngine;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
@@ -16,6 +17,8 @@ namespace MultiplayerARPG
         [FormerlySerializedAs("loadGage")]
         public Image imageGage;
         public Slider sliderGage;
+        [Tooltip("Shown when a download failed, to try again. Without it the download is tried again every 10 seconds")]
+        public Button buttonRetry;
         public LanguageTextSetting msgGetFileSize = new LanguageTextSetting()
         {
             defaultText = "Downloading...",
@@ -32,6 +35,18 @@ namespace MultiplayerARPG
         {
             defaultText = "Initializing...",
         };
+        public LanguageTextSetting msgFailed = new LanguageTextSetting()
+        {
+            defaultText = "Download failed. Check your connection and try again.",
+        };
+        public LanguageTextSetting msgFailedWillRetry = new LanguageTextSetting()
+        {
+            defaultText = "Download failed. Check your connection. Trying again...",
+        };
+        public LanguageTextSetting msgFailedRestartRequired = new LanguageTextSetting()
+        {
+            defaultText = "Unable to start. Restart the game to try again.",
+        };
         public LanguageTextSetting formatFileLoadingProgress = new LanguageTextSetting()
         {
             defaultText = "{0} {1}%",
@@ -40,6 +55,8 @@ namespace MultiplayerARPG
         {
             defaultText = "{0}/{1}",
         };
+
+        protected override bool CanRetryManually => buttonRetry != null;
 
         private void Awake()
         {
@@ -51,10 +68,17 @@ namespace MultiplayerARPG
                 sliderGage.minValue = 0f;
                 sliderGage.maxValue = 1f;
             }
+            if (buttonRetry != null)
+            {
+                buttonRetry.onClick.AddListener(Retry);
+                buttonRetry.gameObject.SetActive(false);
+            }
         }
 
         private void OnDestroy()
         {
+            if (buttonRetry != null)
+                buttonRetry.onClick.RemoveListener(Retry);
             onStart.RemoveAllListeners();
             onStart = null;
             onEnd.RemoveAllListeners();
@@ -160,6 +184,40 @@ namespace MultiplayerARPG
             if (sliderGage != null)
             {
                 sliderGage.value = 1f;
+            }
+        }
+
+        protected override void OnStepFailed(AddressableAssetDownloadStep step, Exception exception, bool canRetry)
+        {
+            base.OnStepFailed(step, exception, canRetry);
+            if (uiTextStatus != null)
+            {
+                uiTextStatus.gameObject.SetActive(true);
+                if (!canRetry)
+                    uiTextStatus.text = msgFailedRestartRequired.Text;
+                else
+                    uiTextStatus.text = CanRetryManually ? msgFailed.Text : msgFailedWillRetry.Text;
+            }
+            if (uiTextProgress != null)
+            {
+                uiTextProgress.text = string.Empty;
+            }
+            if (buttonRetry != null)
+            {
+                buttonRetry.gameObject.SetActive(canRetry);
+            }
+        }
+
+        protected override void OnStepRetrying(AddressableAssetDownloadStep step)
+        {
+            base.OnStepRetrying(step);
+            if (uiTextStatus != null)
+            {
+                uiTextStatus.text = step == AddressableAssetDownloadStep.LoadSettings ? msgFileAllLoaded.Text : msgGetFileSize.Text;
+            }
+            if (buttonRetry != null)
+            {
+                buttonRetry.gameObject.SetActive(false);
             }
         }
 
