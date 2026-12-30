@@ -3,6 +3,47 @@
 What changed in each release of Open MMORPG, newest first. To update, use
 **Tools > Open MMORPG > Update > Check for Updates**, or import the new package over your project.
 
+## 1.8.3 (2026-12-30)
+
+Includes everything from 1.8.1, whose release is no longer available, and 1.8.2, which is the same
+kit without this changelog. The messages between servers and clients are the same as in 1.8.0.
+Rebuild your servers to get the new log details, and your clients if you use Addressables. The
+project settings, the demo and the HDRP content are unchanged.
+
+- **A failed Addressables download no longer leaves the loading screen waiting forever.** A catalog
+  update never completed when a catalog failed to download, and the remote config, catalog and
+  bundle requests had no timeout. They now time out. A failed step is tried again twice, then the
+  download screen shows a message and tries every 10 seconds, or shows a retry button if you assign
+  one. The last downloaded remote config is used when the server can't be reached, which never
+  worked. A game that has everything cached still starts offline. Only projects that use
+  Addressables are affected: the project settings archive turns them off with
+  `DISABLE_ADDRESSABLES`.
+- **Client effects work in the Editor on the Dedicated Server build target.** Impact, projectile and
+  weapon launch effects, weapon sounds, dropped item models and client-only scenes were compiled
+  out when playing in the Editor on that target. Builds are unchanged.
+- **Dropping an equipped weapon checks the weapon set.** The client compared the item index with the
+  number of weapon sets, so a set the character doesn't have threw an error, and a valid drop could
+  be refused. The kit's equipment UI always sends index 0, so this only shows with other UI or code.
+- **Server logs say more.** Items that players drop on the ground are logged. Refining, repairing,
+  and buying from or selling to an NPC log the gold, and moving an item into or out of storage logs
+  which item it was.
+- **Export Character Creation Data As Json** no longer fails when the Game Instance has no default
+  weapon item and a character starts without a weapon.
+- Loading game data in the Editor after play mode no longer calls into the destroyed
+  `MMOServerInstance`.
+
+For custom code:
+
+- A custom `IServerLogHandlers` needs the new `LogDropItem` method, and a `CharacterItem` parameter
+  at the end of `LogMoveItemFromStorage` and `LogMoveItemToStorage`.
+- `UIAddressableAssetDownloadManager.buttonRetry` is the optional retry button. The timeouts and
+  retry counts are under **Failure Handling** on the same component. A bundle group's own timeout
+  and retry count are kept.
+- `ClusterServer.MapUsersByUserId` and `MapUserConnectionIds` give read-only access to the online
+  characters and their connections.
+- The line of sight check uses `PhysicFunctions.colliderResolver`, for addons that keep copies of
+  colliders in other physics scenes.
+
 ## 1.8.0 (2026-12-14)
 
 Rebuild your servers and clients, and the database web API if you run it. The messages between
