@@ -28,6 +28,8 @@ REQUIRED = [
     ("Assets/OpenMMORPG/Third-Party Notices.txt", "the third-party notices Asset Store review requires"),
     ("Tools/Install/OpenMMORPG_Settings.unitypackage", "the project settings archive"),
     ("Tools/Editor/ProjectSettingsInstaller.cs", "the menu item that imports the settings"),
+    ("Tools/Install/OpenMMORPG_BlankProject.zip", "the blank project's archive"),
+    ("Tools/Editor/BlankProjectCreator.cs", "the menu item that makes a blank project"),
     ("Tools/Editor/PipelineInstaller/PipelineInstaller.cs", "the render pipeline installer"),
     ("Tools/Editor/PipelineInstaller/PipelineInstallerWindow.cs", "the render pipeline installer's window"),
     ("Tools/Install/Pipelines/pipelines.json", "the pipeline manifest"),

@@ -1,0 +1,431 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &198776818416016218
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7766270458899150897}
+  - component: {fileID: 3389517598359190780}
+  - component: {fileID: 5447925703753713762}
+  - component: {fileID: 5692191955404126931}
+  - component: {fileID: 6622630999771462153}
+  - component: {fileID: 6974042568912555116}
+  - component: {fileID: 2986981194145958599}
+  m_Layer: 0
+  m_Name: GameInstance
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7766270458899150897
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 198776818416016218}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 3}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3389517598359190780
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 198776818416016218}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca66ed5b09dc41447ad7cf901faa5e46, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  dimensionType: 0
+  messageManager: {fileID: 0}
+  saveSystem: {fileID: 0}
+  gameplayRule: {fileID: 11400000, guid: 9383bfc0b8be8ab4096917d13d65fb82, type: 2}
+  inventoryManager: {fileID: 0}
+  dayNightTimeUpdater: {fileID: 0}
+  gmCommands: {fileID: 0}
+  equipmentModelBonesSetupManager: {fileID: 0}
+  networkSetting: {fileID: 11400000, guid: d404d7c865bba784d93f7ff9defde736, type: 2}
+  expDropRepresentItem: {fileID: 0}
+  goldDropRepresentItem: {fileID: 0}
+  currencyDropRepresentItems: []
+  itemDropEntityPrefab: {fileID: 6337667299351758818, guid: dcd75e786a7179b4d870611efc472968, type: 3}
+  expDropEntityPrefab: {fileID: 0}
+  goldDropEntityPrefab: {fileID: 0}
+  currencyDropEntityPrefab: {fileID: 0}
+  warpPortalEntityPrefab: {fileID: 0}
+  playerCorpsePrefab: {fileID: 0}
+  monsterCorpsePrefab: {fileID: 0}
+  uiSceneGameplayPrefab: {fileID: 448871160354321084, guid: bd93c0c44bd2513448b62696f248f721, type: 3}
+  uiSceneGameplayMobilePrefab: {fileID: 0}
+  uiSceneGameplayConsolePrefab: {fileID: 0}
+  defaultControllerPrefab: {fileID: 2784159261008477861, guid: 2351bddf691f06544b321f1f8ed4929f, type: 3}
+  serverCharacterPrefab: {fileID: 0}
+  owningCharacterObjects:
+  - {fileID: 6895603895111281970, guid: 32b96316716cfcd449bcb0198f46c88c, type: 3}
+  owningCharacterMiniMapObjects: []
+  nonOwningCharacterObjects: []
+  nonOwningCharacterMiniMapObjects: []
+  monsterCharacterObjects: []
+  monsterCharacterMiniMapObjects: []
+  npcObjects: []
+  npcMiniMapObjects: []
+  owningCharacterUI: {fileID: 0}
+  nonOwningCharacterUI: {fileID: 5226262480346711744, guid: 20a5f30417f17f241b0d525826bd6b6b, type: 3}
+  monsterCharacterUI: {fileID: 0}
+  npcUI: {fileID: 0}
+  npcQuestIndicator: {fileID: 0}
+  levelUpEffect: {fileID: 0}
+  levelUpEffects: []
+  stunEffects: []
+  muteEffects: []
+  freezeEffects: []
+  expTree: 140000001e00000031000000490000006500000086000000aa000000d1000000fa000000270100005601000087010000bb010000f10100002902000064020000a0020000de0200001e0300005f030000a3030000e80300002f04000077040000c10400000d0500005a050000a9050000f90500004a0600009d060000f1060000470700009e070000f707000050080000ab0800000809000065090000c4090000240a0000850a0000e80a00004b0b0000b00b0000160c00007d0c0000e50c00004e0d0000b90d0000240e0000910e0000fe0e00006d0f0000dd0f00004d100000bf10000032110000a61100001b12000090120000071300007f130000f813000071140000ec14000068150000e415000062160000e01600005f170000e017000061180000e318000066190000ea1900006e1a0000f41a00007a1b0000021c00008a1c0000131d00009d1d0000281e0000b31e0000401f0000cd1f00005b200000ea200000792100000a2200009b2200002d230000c023000054240000e82400007e25000014260000aa26000042270000
+  expTable: {fileID: 0}
+  gameDatabase: {fileID: 11400000, guid: 4bc9c205716bdab478b5df6296aa5faa, type: 2}
+  entitySetting: {fileID: 0}
+  npcDatabase: {fileID: 0}
+  warpPortalDatabase: {fileID: 0}
+  socialSystemSetting: {fileID: 0}
+  defaultWeaponItem: {fileID: 0}
+  defaultDamageElement: {fileID: 0}
+  defaultDamageHitEffects: []
+  playerTag:
+    tag: PlayerTag
+  monsterTag:
+    tag: MonsterTag
+  npcTag:
+    tag: NpcTag
+  vehicleTag:
+    tag: VehicleTag
+  itemDropTag:
+    tag: ItemDropTag
+  buildingTag:
+    tag: BuildingTag
+  harvestableTag:
+    tag: HarvestableTag
+  playerLayer:
+    layerIndex: 17
+  playingLayer:
+    layerIndex: 17
+  monsterLayer:
+    layerIndex: 18
+  npcLayer:
+    layerIndex: 19
+  vehicleLayer:
+    layerIndex: 20
+  itemDropLayer:
+    layerIndex: 9
+  buildingLayer:
+    layerIndex: 13
+  harvestableLayer:
+    layerIndex: 14
+  attackObstacleLayers:
+  - layerIndex: 0
+  ignoreRaycastLayers:
+  - layerIndex: 11
+  itemAppearDuration: 60
+  itemLootLockDuration: 5
+  itemLootRandomPartyMember: 0
+  canPickupItemsWhichDropsByPlayersImmediately: 0
+  dealingRequestDuration: 5
+  dealingItemsLimit: 16
+  disableDealing: 0
+  vendingItemsLimit: 16
+  disableVending: 0
+  duelingRequestDuration: 5
+  duelingCountDownDuration: 3
+  duelingDuration: 180
+  disableDueling: 0
+  pickUpItemDistance: 2
+  dropDistance: 1
+  conversationDistance: 3.5
+  localChatDistance: 10
+  combatTextDistance: 20
+  partyShareExpDistance: 0
+  partyShareItemDistance: 0
+  maxEquipWeaponSet: 2
+  currentPositionSaveMode: 0
+  playerDropItemMode: 0
+  playerDeadDropItemMode: 0
+  playerCorpseAppearDuration: 60
+  monsterDeadDropItemMode: 0
+  monsterExpRewardingMode: 0
+  monsterGoldRewardingMode: 0
+  monsterCurrencyRewardingMode: 0
+  monsterCorpseAppearDuration: 30
+  returnMoveSpeedDelayAfterAction: 0.1
+  mountDelay: 1
+  useItemDelay: 0.25
+  globalActionDelay: 0.1
+  clearSkillCooldownOnDead: 1
+  goldStoreMode: 0
+  dismantleFilter:
+    includeJunk: 0
+    includeArmor: 1
+    includeWeapon: 1
+    includeShield: 1
+    includePotion: 0
+    includeAmmo: 0
+    includeBuilding: 0
+    includePet: 0
+    includeSocketEnhancer: 0
+    includeMount: 0
+    includeSkill: 0
+  canRefineItemByPlayer: 0
+  refineEnhancerItemsLimit: 16
+  canDismantleItemByPlayer: 0
+  canRepairItemByPlayer: 0
+  inventorySystem: 1
+  countSocketsWeightIntoTotal: 0
+  noInventoryWeightLimit: 1
+  doNotFillEmptySlots: 0
+  baseSlotLimit: 60
+  playerStorage:
+    weightLimit: 0
+    slotLimit: 40
+  guildStorage:
+    weightLimit: 0
+    slotLimit: 80
+  enhancerRemoval:
+    returnEnhancerItem: 0
+    requireItems: []
+    requireCurrencies: []
+    requireGold: 0
+  minSummonDistance: 2
+  maxSummonDistance: 3
+  minFollowSummonerDistance: 5
+  maxFollowSummonerDistance: 10
+  petDeadLockDuration: 60
+  petUnSummonLockDuration: 30
+  joinInstanceMapDistance: 20
+  newCharacterSetting: {fileID: 11400000, guid: 7d2db960618095f4c8d5331e7484fafe, type: 2}
+  startGold: 0
+  startItems: []
+  testingNewCharacterSetting: {fileID: 0}
+  updateAnimationAtServer: 1
+  serverAnimationUpdateRate: 15
+  minCharacterNameLength: 2
+  maxCharacterNameLength: 16
+  maxCharacterSaves: 5
+  serverTargetFrameRate: 30
+  testInEditorMode: 0
+  exportSocialSystemSettingAsJson: 0
+  exportMinimalItemsAsJson: 0
+  exportCharacterCreationDataAsJson: 0
+  homeScene:
+    sceneAsset: {fileID: 102900000, guid: 94226247b78f1fe43a4f87046f4951e2, type: 3}
+    sceneName: BLANKNAMEHome
+  homeMobileScene:
+    sceneAsset: {fileID: 0}
+    sceneName: 
+  homeConsoleScene:
+    sceneAsset: {fileID: 0}
+    sceneName: 
+--- !u!114 &5447925703753713762
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 198776818416016218}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a90b827307b978428d769206bed615f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  ignoreOptions:
+  - layer1:
+      layerIndex: 17
+    layer2:
+      layerIndex: 17
+    ignore: 1
+  - layer1:
+      layerIndex: 17
+    layer2:
+      layerIndex: 18
+    ignore: 1
+  - layer1:
+      layerIndex: 17
+    layer2:
+      layerIndex: 19
+    ignore: 1
+  - layer1:
+      layerIndex: 17
+    layer2:
+      layerIndex: 20
+    ignore: 1
+  - layer1:
+      layerIndex: 17
+    layer2:
+      layerIndex: 9
+    ignore: 1
+  - layer1:
+      layerIndex: 18
+    layer2:
+      layerIndex: 18
+    ignore: 1
+  - layer1:
+      layerIndex: 18
+    layer2:
+      layerIndex: 19
+    ignore: 1
+  - layer1:
+      layerIndex: 18
+    layer2:
+      layerIndex: 20
+    ignore: 1
+  - layer1:
+      layerIndex: 18
+    layer2:
+      layerIndex: 9
+    ignore: 1
+  - layer1:
+      layerIndex: 19
+    layer2:
+      layerIndex: 19
+    ignore: 1
+  - layer1:
+      layerIndex: 19
+    layer2:
+      layerIndex: 20
+    ignore: 1
+  - layer1:
+      layerIndex: 19
+    layer2:
+      layerIndex: 9
+    ignore: 1
+  - layer1:
+      layerIndex: 20
+    layer2:
+      layerIndex: 20
+    ignore: 1
+  - layer1:
+      layerIndex: 20
+    layer2:
+      layerIndex: 9
+    ignore: 1
+  - layer1:
+      layerIndex: 9
+    layer2:
+      layerIndex: 9
+    ignore: 1
+--- !u!114 &5692191955404126931
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 198776818416016218}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1add7909b79222e4e9d31c0dcf226fdd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  masterVolumeSetting:
+    id: MASTER
+    volumeScale: 1
+  bgmVolumeSetting:
+    id: BGM
+    volumeScale: 1
+  sfxVolumeSetting:
+    id: SFX
+    volumeScale: 1
+  ambientVolumeSetting:
+    id: AMBIENT
+    volumeScale: 1
+  otherVolumeSettings: []
+  onSetVolumeLevel:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &6622630999771462153
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 198776818416016218}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed2cb86d2cba09b418e9204894872c72, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  settings:
+  - keyName: Activate
+    keyCode: 101
+  - keyName: PickUpItem
+    keyCode: 102
+  - keyName: CameraRotate
+    keyCode: 324
+  - keyName: Attack
+    keyCode: 116
+  - keyName: Jump
+    keyCode: 32
+  - keyName: FindEnemy
+    keyCode: 9
+  - keyName: Reload
+    keyCode: 114
+  - keyName: ExitVehicle
+    keyCode: 118
+  - keyName: SwitchEquipWeaponSet
+    keyCode: 96
+  - keyName: Sprint
+    keyCode: 304
+  - keyName: Crouch
+    keyCode: 120
+  - keyName: RotateLeft
+    keyCode: 91
+  - keyName: RotateRight
+    keyCode: 93
+  - keyName: Dash
+    keyCode: 113
+  - keyName: SheathWeapons
+    keyCode: 122
+  settingsSaveKeyPrefix: SETTING_KEY_BIND
+  inputActionAsset: {fileID: -944628639613478452, guid: c74d7ae38efb7e641ab1814785401d21, type: 3}
+--- !u!114 &6974042568912555116
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 198776818416016218}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b9ef831daeddb154bb8b802d43566208, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  defaultLanguageKey: ENG
+  playerPrefsKey: USER_LANG
+  languageList: []
+  newLanguageKey: ENG
+  addNewLanguage: 0
+  migrateOldGameMessage: 0
+  setMessageLanguageKey: 
+  setMessageKey: 
+  setMessageValue: 
+  setMessage: 0
+--- !u!114 &2986981194145958599
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 198776818416016218}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3c89ff02ae1303546aaa8e11bad1aa42, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 

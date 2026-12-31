@@ -51,20 +51,22 @@ empty :=
 I := $(empty)  $(empty)
 
 .DEFAULT_GOAL := help
-.PHONY: help check release-check check-repo check-packs check-packs-strict package check-package \
-	settings packs packs-sync packs-sync-dry test test-play clean release major minor patch
+.PHONY: help check release-check check-repo check-packs check-packs-strict check-blank-project \
+	package check-package blank-project settings packs packs-sync packs-sync-dry test test-play clean release major minor patch
 
 # $(info) rather than echo: no shell, so the columns survive sh, which collapses spaces in echo.
 help:
 	$(info Checks - no Unity needed)
-	$(info $(I)check               what CI runs on every push: check-repo, check-packs, package, check-package)
+	$(info $(I)check               what CI runs on every push: the three below, then package and check-package)
 	$(info $(I)release-check       the same with the pipeline packs held to release rules - run before tagging)
 	$(info $(I)check-repo          missing or orphan .meta, duplicate GUIDs, case clashes, third-party notices)
 	$(info $(I)check-packs         the URP and HDRP archives match pipelines.json)
 	$(info $(I)check-packs-strict  ...and no pipeline-specific file changed since the packs were built)
+	$(info $(I)check-blank-project the archive of Create Blank Project matches Tools~/BlankProject)
 	$(info Builds - output in Tools~/build)
 	$(info $(I)package             build OpenMMORPG.unitypackage [VERSION=v1.x.y also writes kit-manifest.json])
 	$(info $(I)check-package       inspect the built archive)
+	$(info $(I)blank-project       rebuild Tools/Install/OpenMMORPG_BlankProject.zip from Tools~/BlankProject)
 	$(info $(I)settings            rebuild Tools/Install/OpenMMORPG_Settings.unitypackage from Tools~/ProjectSettings)
 	$(info $(I)packs               rebuild the pipeline packs from the HDRP project [HDRP=... VERSION=...])
 	$(info $(I)packs-sync          copy non-pipeline changes into the HDRP project [HDRP=...])
@@ -78,9 +80,9 @@ help:
 	$(info $(I)                    [NOTES=file for the changelog, DRY_RUN=1 to stop before tagging, YES=1])
 	@cd .
 
-check: check-repo check-packs check-package
+check: check-repo check-packs check-blank-project check-package
 
-release-check: check-repo check-packs-strict check-package
+release-check: check-repo check-packs-strict check-blank-project check-package
 
 check-repo:
 	$(PYTHON) "$(TOOLS)/check_repo.py" "$(KIT)"
@@ -91,6 +93,9 @@ check-packs:
 check-packs-strict:
 	$(PYTHON) "$(TOOLS)/pipeline_packs.py" check --repo "$(KIT)" --strict
 
+check-blank-project:
+	$(PYTHON) "$(TOOLS)/blank_project.py" check --repo "$(KIT)"
+
 # Always rebuilt: the inputs are the whole kit.
 package:
 	$(PYTHON) -c "import os; os.makedirs(r'$(BUILD)', exist_ok=True)"
@@ -99,6 +104,9 @@ package:
 
 check-package: package
 	$(PYTHON) "$(TOOLS)/check_package.py" "$(PACKAGE)"
+
+blank-project:
+	$(PYTHON) "$(TOOLS)/blank_project.py" build --repo "$(KIT)"
 
 settings:
 	$(PYTHON) "$(TOOLS)/build_unitypackage.py" settings "$(TOOLS)/ProjectSettings" "$(KIT)/Tools/Install/OpenMMORPG_Settings.unitypackage"
