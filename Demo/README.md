@@ -38,8 +38,8 @@ button dragged orbits the camera, and a right drag also turns the character; the
 zooms from first person out to fourteen metres. A left click on an enemy targets it, a
 right click targets and attacks, Tab cycles nearby enemies, T attacks the target (or the
 nearest enemy) and Space jumps. Characters start with their weapons on their back; any attack,
-skill or harvest swing draws them, Z draws or puts them away by hand, and they go back after eight
-quiet seconds. There is no click-to-move: NPCs, loot and
+skill, skill item or harvest swing draws them, Z draws or puts them away by hand, and they go back
+after eight quiet seconds. On a ladder they stay away. There is no click-to-move: NPCs, loot and
 harvestables are reached by walking up and pressing the activate key. The controller is
 `Scripts/DemoPlayerController` over the kit's default one; the keys are the key settings on
 `Prefabs/GameInstance`, both written by `Build Player Controller`. The over-the-shoulder
@@ -450,7 +450,8 @@ its own network identity (`SceneryDoorSync`, scene id `Door@<path>`, written by 
 Doors`), not on the doorway, because the network hides a scene object out of range and would take the
 door with it. A chest's lid stands open while it is empty *or while anyone has it open to loot*:
 each client tells the server when it opens and closes the loot window, and the server keeps the
-looters, dropping any who walk off, die or disconnect. Both need `Build Map Server` after a change.
+looters, dropping any who walk off, die or disconnect. Both need `Build Demo Map Server` after a
+change.
 
 **Each enemy family drops its own trophy** - a bandit insignia, a marauder's seal, a cultist's
 sigil - plus its own armour set. Until 2026-09-16 every human dropped the *bandit* insignia,
