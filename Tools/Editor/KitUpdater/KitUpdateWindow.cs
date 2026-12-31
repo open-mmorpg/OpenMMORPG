@@ -9,8 +9,9 @@ namespace OpenMMORPG.KitUpdater
 {
     /// <summary>
     /// Tools &gt; Open MMORPG &gt; Update &gt; Check for Updates. Finds the kit's releases on GitHub (or takes a kit folder),
-    /// shows what updating would do to each file, and applies it. Kit files the user edited are kept unless they tick
-    /// Overwrite; everything changed is backed up first, and the last update can be restored from here.
+    /// shows what updating would do to each file, and applies it. A kit file the user edited gets the release's changes merged
+    /// in when the two do not conflict, and is otherwise kept unless they choose to overwrite it. Everything changed is backed
+    /// up first, and the last update can be restored from here. It also lists the installed addons that need updating with it.
     /// </summary>
     public class KitUpdateWindow : EditorWindow
     {
@@ -27,6 +28,9 @@ namespace OpenMMORPG.KitUpdater
         [NonSerialized] private string _error;
         [NonSerialized] private IKitSource _source;
         [NonSerialized] private KitUpdatePlan _plan;
+        /// <summary>The project's addons; null when the catalogue could not be read, with the reason in <see cref="_addonsError"/>.</summary>
+        [NonSerialized] private List<KitAddon> _addons;
+        [NonSerialized] private string _addonsError;
         private int _release;
         private Vector2 _scroll;
         private readonly HashSet<KitActionKind> _open = new HashSet<KitActionKind> { KitActionKind.EditedByYou };
@@ -138,6 +142,9 @@ namespace OpenMMORPG.KitUpdater
                 EditorGUILayout.LabelField(state.message, EditorStyles.wordWrappedLabel);
                 if (state.stage == "applying")
                     EditorGUILayout.LabelField("Waiting for Unity to import and compile it.", EditorStyles.wordWrappedMiniLabel);
+                if (state.stage == "done" && state.merged.Count > 0)
+                    EditorGUILayout.LabelField(state.merged.Count + " kit file(s) you had edited now have both your edits and the release's changes. " +
+                                               "Your copies from before are in the backup.", EditorStyles.wordWrappedMiniLabel);
                 if (state.stage == "done" && state.kept.Count > 0)
                 {
                     EditorGUILayout.LabelField(state.kept.Count + " kit file(s) you had edited were left as they were. " +
@@ -147,6 +154,10 @@ namespace OpenMMORPG.KitUpdater
                     if (state.kept.Count > 50)
                         EditorGUILayout.LabelField("    and " + (state.kept.Count - 50) + " more", EditorStyles.miniLabel);
                 }
+                if ((state.stage == "done" || state.stage == "failed") && state.unmerged.Count > 0)
+                    DrawUnmerged(state);
+                if (state.stage == "failed" && state.brokenAddons.Count + state.outdatedAddons.Count > 0 && GUILayout.Button("Open Addon Manager", GUILayout.Width(170f)))
+                    EditorApplication.ExecuteMenuItem(KitAddonCatalog.ManagerMenu);
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     if (state.compareUrl != null && state.stage != "restored" && GUILayout.Button("What Changed Upstream", GUILayout.Width(170f)))
@@ -178,6 +189,29 @@ namespace OpenMMORPG.KitUpdater
                 }
             }
             EditorGUILayout.Space(6f);
+        }
+
+        /// <summary>The files whose edits conflict with the release's changes, to merge by hand.</summary>
+        private void DrawUnmerged(KitUpdater.State state)
+        {
+            EditorGUILayout.LabelField("Merge these by hand to get the release's changes too. Until you press Merged, the next update compares them with " +
+                                       "the version you started from:", EditorStyles.wordWrappedMiniLabel);
+            foreach (KitUpdater.Unmerged file in state.unmerged.Take(50).ToList())
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    if (GUILayout.Button("Compare", EditorStyles.miniButtonLeft, GUILayout.Width(70f)))
+                        _error = KitMerging.ShowDiff(state.backup + "/" + KitUpdater.MergeFolder, file.kitPath, file.path, state.to);
+                    if (GUILayout.Button(new GUIContent("Merged", "You have put the release's changes into this file."), EditorStyles.miniButtonRight, GUILayout.Width(70f)))
+                    {
+                        KitUpdater.MarkMerged(file);
+                        _plan = null;
+                    }
+                    EditorGUILayout.LabelField(file.path, EditorStyles.miniLabel);
+                }
+            }
+            if (state.unmerged.Count > 50)
+                EditorGUILayout.LabelField("    and " + (state.unmerged.Count - 50) + " more", EditorStyles.miniLabel);
         }
 
         // ------------------------------------------------------------------------------------------------------ source
@@ -260,8 +294,19 @@ namespace OpenMMORPG.KitUpdater
                     installed = pipeline.Apply(_installed);
                     _source = new PipelineKitSource(_source, KitPipeline.InTarget(_source, pipeline.id));
                 }
-                _plan = KitUpdatePlan.Make(installed, _source.Manifest, _kitRoot, project,
-                    p => EditorUtility.DisplayCancelableProgressBar("Update Open MMORPG", "Comparing the kit with " + _source.Manifest.version, p));
+                var origins = new KitOrigins(installed, KitOrigins.Load(), KitUpdater.PastUpdates(), pipeline == null ? null : pipeline.files.Keys);
+                KitUpdatePlan plan = KitUpdatePlan.Make(installed, _source.Manifest, _kitRoot, project,
+                    p => EditorUtility.DisplayCancelableProgressBar("Update Open MMORPG", "Comparing the kit with " + _source.Manifest.version, p), origins);
+                if (plan == null)
+                    return;
+                KitMerging.Prepare(plan, tag => pipeline != null && tag == installed.tag
+                        ? new OverlaidKitFiles(GitHubKitSource.FilesOf(tag), pipeline.data)
+                        : GitHubKitSource.FilesOf(tag),
+                    _source, path => System.IO.File.ReadAllBytes(KitPath.Disk(path)), KitMerging.WorkRoot,
+                    (done, of) => EditorUtility.DisplayCancelableProgressBar("Update Open MMORPG",
+                        "Merging the files you edited: " + done + " of " + of, of == 0 ? 1f : (float)done / of));
+                _plan = plan;
+                FindAddons();
             }
             catch (Exception ex)
             {
@@ -271,6 +316,22 @@ namespace OpenMMORPG.KitUpdater
             {
                 EditorUtility.ClearProgressBar();
                 project.SaveCache();
+            }
+        }
+
+        private void FindAddons()
+        {
+            _addons = null;
+            _addonsError = null;
+            EditorUtility.DisplayProgressBar("Update Open MMORPG", "Checking your addons", 0.9f);
+            try
+            {
+                _addons = KitAddonCatalog.Installed();
+            }
+            catch (Exception ex)
+            {
+                // The kit can be updated without knowing.
+                _addonsError = ex.Message;
             }
         }
 
@@ -292,10 +353,14 @@ namespace OpenMMORPG.KitUpdater
             string blocker = KitUpdater.Blocker(_plan);
             if (blocker != null)
                 EditorGUILayout.HelpBox(blocker, MessageType.Warning);
+            string notice = KitUpdater.Notice();
+            if (notice != null)
+                EditorGUILayout.HelpBox(notice, MessageType.Info);
             EditorGUILayout.LabelField(applying.Count + " file(s) change, " + Megabytes(_plan.DownloadSize) + " to download. " +
                                        "Everything changed is backed up to " + KitUpdater.BackupRoot + " beside Assets first.",
                 EditorStyles.wordWrappedMiniLabel);
             DrawUnmetPackages();
+            DrawAddons();
 
             foreach (KitActionKind kind in Groups)
                 DrawGroup(kind);
@@ -310,7 +375,7 @@ namespace OpenMMORPG.KitUpdater
                         EditorUtility.DisplayDialog("Update Open MMORPG", "Update the kit from " + _installed.version + " to " + target.version + "?\n\n" +
                                                     Overwrites() + "Every file it changes is backed up first.", "Update", "Cancel"))
                     {
-                        if (KitUpdater.Apply(_plan, _source))
+                        if (KitUpdater.Apply(_plan, _source, _addons))
                             _plan = null;
                         Reload();
                         GUIUtility.ExitGUI();
@@ -342,11 +407,39 @@ namespace OpenMMORPG.KitUpdater
             }
         }
 
+        /// <summary>The addons in the project that have a newer version, which the updated kit may need.</summary>
+        private void DrawAddons()
+        {
+            if (_addonsError != null)
+                EditorGUILayout.HelpBox("Could not check whether your addons need updating too: " + _addonsError, MessageType.Info);
+            List<KitAddon> outdated = _addons == null ? new List<KitAddon>() : _addons.Where(a => a.Outdated).ToList();
+            if (outdated.Count == 0)
+                return;
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                EditorGUILayout.LabelField("Addons to update after the kit", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField("Your versions of these may not compile with " + _plan.target.version + ". If the project has errors after the " +
+                                           "update, keep the new kit and update these in the Addon Manager. Updating an addon replaces its folder, so save " +
+                                           "any changes you made in there first.", EditorStyles.wordWrappedMiniLabel);
+                foreach (KitAddon addon in outdated)
+                {
+                    string have = string.IsNullOrEmpty(addon.installedVersion) ? "unknown version" : addon.installedVersion;
+                    bool tooNew = addon.requires.kit != null && KitVersion.Compare(_plan.target.version, addon.requires.kit) < 0;
+                    EditorGUILayout.LabelField("    " + addon.name + "  " + have + "  →  " + addon.version +
+                                               (tooNew ? "  (needs Open MMORPG " + addon.requires.kit + ", newer than this update)" : ""), EditorStyles.miniLabel);
+                }
+                if (GUILayout.Button("Open Addon Manager", GUILayout.Width(170f)))
+                    EditorApplication.ExecuteMenuItem(KitAddonCatalog.ManagerMenu);
+            }
+        }
+
         private string Overwrites()
         {
-            int kept = _plan.Of(KitActionKind.EditedByYou).Count(a => !a.overwrite);
-            int lost = _plan.Of(KitActionKind.EditedByYou).Count(a => a.overwrite);
-            return (kept > 0 ? kept + " file(s) you edited are kept as they are. " : "") +
+            int kept = _plan.Of(KitActionKind.EditedByYou).Count(a => a.choice == KitEditChoice.Keep);
+            int merged = _plan.Of(KitActionKind.EditedByYou).Count(a => a.choice == KitEditChoice.Merge);
+            int lost = _plan.Of(KitActionKind.EditedByYou).Count(a => a.choice == KitEditChoice.Overwrite);
+            return (merged > 0 ? merged + " file(s) you edited get the release's changes merged in. " : "") +
+                   (kept > 0 ? kept + " file(s) you edited are kept without the release's changes, so the kit may not compile until you merge them by hand. " : "") +
                    (lost > 0 ? lost + " file(s) you edited are overwritten. " : "");
         }
 
@@ -370,10 +463,12 @@ namespace OpenMMORPG.KitUpdater
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     GUILayout.Space(EditorGUI.indentLevel * 15f);
-                    if (GUILayout.Button("Keep All Mine", EditorStyles.miniButtonLeft, GUILayout.Width(100f)))
-                        actions.ForEach(a => a.overwrite = false);
+                    if (GUILayout.Button("Merge What Merges", EditorStyles.miniButtonLeft, GUILayout.Width(130f)))
+                        actions.ForEach(a => a.choice = CanMerge(a) ? KitEditChoice.Merge : KitEditChoice.Keep);
+                    if (GUILayout.Button("Keep All Mine", EditorStyles.miniButtonMid, GUILayout.Width(100f)))
+                        actions.ForEach(a => a.choice = KitEditChoice.Keep);
                     if (GUILayout.Button("Overwrite All", EditorStyles.miniButtonRight, GUILayout.Width(100f)))
-                        actions.ForEach(a => a.overwrite = true);
+                        actions.ForEach(a => a.choice = KitEditChoice.Overwrite);
                 }
             }
             foreach (KitAction action in actions.Take(500))
@@ -381,10 +476,12 @@ namespace OpenMMORPG.KitUpdater
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     if (kind == KitActionKind.EditedByYou)
-                        action.overwrite = EditorGUILayout.ToggleLeft("Overwrite", action.overwrite, GUILayout.Width(110f));
+                        DrawChoice(action);
                     EditorGUILayout.LabelField(Describe(action), EditorStyles.miniLabel);
                 }
                 Rect row = GUILayoutUtility.GetLastRect();
+                if (kind == KitActionKind.EditedByYou)
+                    row.xMin += 100f; // past the Compare button too
                 string at = action.currentPath ?? action.targetPath;
                 if (at != null && Event.current.type == EventType.MouseDown && Event.current.mousePosition.x > row.x + 120f && row.Contains(Event.current.mousePosition))
                 {
@@ -400,6 +497,26 @@ namespace OpenMMORPG.KitUpdater
             if (actions.Count > 500)
                 EditorGUILayout.LabelField("and " + (actions.Count - 500) + " more", EditorStyles.miniLabel);
             EditorGUI.indentLevel--;
+        }
+
+        private static bool CanMerge(KitAction action)
+        {
+            return action.merge != null && action.merge.Clean;
+        }
+
+        private void DrawChoice(KitAction action)
+        {
+            bool merges = CanMerge(action);
+            string[] labels = merges ? new[] { "Merge", "Keep Mine", "Overwrite" } : new[] { "Keep Mine", "Overwrite" };
+            KitEditChoice[] choices = merges ? new[] { KitEditChoice.Merge, KitEditChoice.Keep, KitEditChoice.Overwrite }
+                : new[] { KitEditChoice.Keep, KitEditChoice.Overwrite };
+            action.choice = choices[EditorGUILayout.Popup(Math.Max(0, Array.IndexOf(choices, action.choice)), labels, GUILayout.Width(110f))];
+            using (new EditorGUI.DisabledScope(action.merge == null || action.merge.merged == null))
+            {
+                if (GUILayout.Button(new GUIContent("Compare", "Your copy beside the release's, in the diff tool set in Preferences > External Tools."),
+                        EditorStyles.miniButton, GUILayout.Width(70f)))
+                    _error = KitMerging.ShowDiff(KitMerging.WorkRoot, action.path, action.currentPath, _plan.target.version);
+            }
         }
 
         private static string Title(KitActionKind kind)
@@ -420,7 +537,8 @@ namespace OpenMMORPG.KitUpdater
         {
             switch (kind)
             {
-                case KitActionKind.EditedByYou: return "Changed upstream and by you. Kept as you have it unless you tick Overwrite; the summary afterwards lists what was kept.";
+                case KitActionKind.EditedByYou: return "Changed upstream and by you. Merge writes both sets of changes; it is offered where they do not conflict. Keep Mine " +
+                                                      "leaves your copy without the release's changes, and the summary afterwards lists those.";
                 case KitActionKind.Update: return "Changed upstream, untouched by you. Overwritten, or moved where the new release has it.";
                 case KitActionKind.Add: return "New in this release.";
                 case KitActionKind.Delete: return "Removed upstream, untouched by you. A folder goes only if nothing of yours is left in it.";
@@ -441,6 +559,10 @@ namespace OpenMMORPG.KitUpdater
                 text += "  (moved)";
             else if (action.kind == KitActionKind.Update && !action.content && action.meta)
                 text += "  (import settings)";
+            if (action.kind == KitActionKind.EditedByYou && action.merge != null)
+                text += action.merge.problem != null ? "  (not merged: " + action.merge.problem + ")"
+                    : action.merge.conflicts > 0 ? "  (" + action.merge.conflicts + (action.merge.conflicts == 1 ? " conflict)" : " conflicts)")
+                    : "";
             return text + (action.folder ? "/" : "");
         }
 

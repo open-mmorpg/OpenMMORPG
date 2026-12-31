@@ -9,6 +9,7 @@ using UnityEngine;
 using UnityEditor;
 using System.Collections.Generic;
 using System.Linq;
+using OpenMMORPG.KitUpdater;
 
 namespace OpenMMORPG.AddonManager
 {
@@ -53,17 +54,20 @@ namespace OpenMMORPG.AddonManager
 		public PackageStatus status = PackageStatus.Unknown; //set in GetInstalledAddons
 		public string installedVersion = null; //set in GetInstalledAddons
 		public Texture2D screenshot = null; //set in FetchScreenshot
+
+		public KitAddonRequirements requires = new KitAddonRequirements(); //optional in package.json
+		public List<KitAddonProblem> unmet = new List<KitAddonProblem>(); //the requirements this project does not meet, set in CheckRequirements
 	}
 
     public partial class AddonManagerWindow : EditorWindow
     {
-		private const string PACKAGE_MANIFEST_URL = "https://raw.githubusercontent.com/open-mmorpg/open-mmorpg-addon-manager/refs/heads/master/manifest.json";
-		private const string ADDON_FOLDER = "Assets/OpenMMORPG_addons/";
+		private const string PACKAGE_MANIFEST_URL = KitAddonCatalog.Url;
+		private const string ADDON_FOLDER = KitAddonCatalog.InstallFolder + "/";
 
 		private List<PackageInfo> packages = new List<PackageInfo>();
 		private PackageInfo selectedPackage = null;
 
-		[MenuItem("Tools/Open MMORPG/Develop/Addon Manager", false, -1000)]
+		[MenuItem(KitAddonCatalog.ManagerMenu, false, -1000)]
 		public static void ShowWindow()
 		{
 			var window = GetWindow<AddonManagerWindow>("Addon Manager");
@@ -121,5 +125,10 @@ namespace OpenMMORPG.AddonManager
 			lastUpdatedFilter = "";
 			lastCoreFilter = "";
 		}
+
+		/// <summary>
+		/// The user may be back from importing what an addon needs, or from updating the kit.
+		/// </summary>
+		private void OnFocus() => CheckRequirements();
 	}
 }

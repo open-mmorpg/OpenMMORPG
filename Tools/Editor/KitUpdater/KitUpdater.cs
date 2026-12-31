@@ -2,11 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
+using UnityEditor.Compilation;
 using UnityEngine;
 
 namespace OpenMMORPG.KitUpdater
@@ -16,6 +15,9 @@ namespace OpenMMORPG.KitUpdater
     /// backs up everything it is about to change, then moves, writes and deletes, records the target manifest as the
     /// installed one and lets Unity import and compile. If the result does not compile it offers to restore the backup.
     /// It never changes the project's packages: a release that needs newer ones waits until the user has added them.
+    ///
+    /// Compile errors do not stop it, since the update is often what fixes them (an addon that needs a newer kit). It
+    /// remembers that they were there, so it does not blame the update for them afterwards.
     ///
     /// Progress is kept in <c>Library/OpenMMORPGUpdater/state.json</c>, because a successful compile reloads the editor's
     /// code and this class with it. Backups go to <c>OpenMMORPGBackups</c> beside Assets, out of Unity's sight.
@@ -29,7 +31,6 @@ namespace OpenMMORPG.KitUpdater
         private const string StatePath = WorkRoot + "/state.json";
         private const string StagingRoot = WorkRoot + "/Staging";
         private const string RestoreFile = "restore.json";
-        private const int Downloads = 8;
         /// <summary>How long Unity must sit idle after an update before the compile result counts.</summary>
         private static readonly TimeSpan Settle = TimeSpan.FromSeconds(2);
 
@@ -46,8 +47,32 @@ namespace OpenMMORPG.KitUpdater
             public string compareUrl;
             /// <summary>Kit files left as the user had them, for the summary: project-relative paths.</summary>
             public List<string> kept = new List<string>();
+            /// <summary>Kit files that got both the user's edits and the release's changes: project-relative paths.</summary>
+            public List<string> merged = new List<string>();
+            /// <summary>Of <see cref="kept"/>, those the user can still merge by hand.</summary>
+            public List<Unmerged> unmerged = new List<Unmerged>();
+            /// <summary>The project did not compile before the update either.</summary>
+            public bool hadErrors;
+            /// <summary>The installed addons' folders to their names.</summary>
+            public Dictionary<string, string> addons = new Dictionary<string, string>();
+            /// <summary>Names of the installed addons that have a newer version.</summary>
+            public List<string> outdatedAddons = new List<string>();
+            /// <summary>Names of the addons that do not compile with the release.</summary>
+            public List<string> brokenAddons = new List<string>();
             public long appliedTicks;
             public string message;
+        }
+
+        /// <summary>A file left as the user had it, with the versions to merge it from in the backup.</summary>
+        public class Unmerged
+        {
+            public string guid;
+            /// <summary>Relative to the project.</summary>
+            public string path;
+            /// <summary>Relative to the kit.</summary>
+            public string kitPath;
+            /// <summary>The release's version: what the file is based on once the user has merged it.</summary>
+            public KitOrigin release;
         }
 
         private class RestoreRecord
@@ -68,11 +93,19 @@ namespace OpenMMORPG.KitUpdater
             public string to;
         }
 
+        /// <summary>In a backup, the versions of the files left for the user to merge.</summary>
+        public const string MergeFolder = "merge";
+
         private static DateTime s_idleSince = DateTime.MaxValue;
+        /// <summary>The scripts with errors in the last compile. A failed one does not reload the domain, so they are still here.</summary>
+        private static readonly HashSet<string> s_failing = new HashSet<string>();
 
         static KitUpdater()
         {
             EditorApplication.update += Watch;
+            CompilationPipeline.compilationStarted += _ => s_failing.Clear();
+            CompilationPipeline.assemblyCompilationFinished += (_, messages) =>
+                s_failing.UnionWith(messages.Where(m => m.type == CompilerMessageType.Error).Select(m => m.file ?? ""));
         }
 
         public static State LoadState()
@@ -110,8 +143,6 @@ namespace OpenMMORPG.KitUpdater
                 return "Leave Play mode first.";
             if (EditorApplication.isCompiling || EditorApplication.isUpdating)
                 return "Wait for Unity to finish importing and compiling.";
-            if (EditorUtility.scriptCompilationFailed)
-                return "The project has compile errors. Fix them first, so the update's own result can be checked.";
             if (Directory.Exists(D(plan.kitRoot + "/.git")))
                 return "This kit is a git checkout. Update it with git instead.";
             if (!EditorIsAtLeast(plan.target.unity))
@@ -120,6 +151,15 @@ namespace OpenMMORPG.KitUpdater
                 return "Open MMORPG " + plan.target.version + " needs the package versions listed below. Add them in Package Manager first; " +
                        "the kit does not change your project's packages itself.";
             return null;
+        }
+
+        /// <summary>Something to know before updating that does not stop it, or null.</summary>
+        public static string Notice()
+        {
+            return EditorUtility.scriptCompilationFailed
+                ? "The project has compile errors. You can update anyway: if they come from an addon that needs a newer kit, the update fixes them. " +
+                  "If they come from something else they will still be there afterwards, and can hide new ones."
+                : null;
         }
 
         /// <summary>Name to version of every package the project has.</summary>
@@ -134,10 +174,15 @@ namespace OpenMMORPG.KitUpdater
         /// <summary>Whether this editor is at least "6000.0" (major.minor; the patch is not compared).</summary>
         public static bool EditorIsAtLeast(string required)
         {
+            return UnityIsAtLeast(Application.unityVersion, required);
+        }
+
+        public static bool UnityIsAtLeast(string version, string required)
+        {
             if (string.IsNullOrEmpty(required))
                 return true;
             int[] want = required.Split('.').Take(2).Select(p => int.TryParse(p, out int n) ? n : 0).ToArray();
-            int[] have = Application.unityVersion.Split('.').Take(2).Select(p => int.TryParse(new string(p.TakeWhile(char.IsDigit).ToArray()), out int n) ? n : 0).ToArray();
+            int[] have = version.Split('.').Take(2).Select(p => int.TryParse(new string(p.TakeWhile(char.IsDigit).ToArray()), out int n) ? n : 0).ToArray();
             for (int i = 0; i < want.Length; ++i)
             {
                 int h = i < have.Length ? have[i] : 0;
@@ -150,7 +195,8 @@ namespace OpenMMORPG.KitUpdater
         // ------------------------------------------------------------------------------------------------------- apply
 
         /// <summary>Downloads, backs up and applies the plan. Returns false if the user cancelled or something failed (said in a dialog).</summary>
-        public static bool Apply(KitUpdatePlan plan, IKitSource source)
+        /// <param name="addons">The addons in the project, to tell their compile errors from the kit's.</param>
+        public static bool Apply(KitUpdatePlan plan, IKitSource source, IEnumerable<KitAddon> addons = null)
         {
             string blocker = Blocker(plan);
             if (blocker != null)
@@ -158,6 +204,14 @@ namespace OpenMMORPG.KitUpdater
                 EditorUtility.DisplayDialog("Update Open MMORPG", blocker, "OK");
                 return false;
             }
+            string changed = ChangedSinceMerge(plan);
+            if (changed != null)
+            {
+                EditorUtility.DisplayDialog("Update Open MMORPG", changed + " has changed since it was compared with the release. Press Compare again, " +
+                                                                  "so the merge has your latest version.", "OK");
+                return false;
+            }
+            bool hadErrors = EditorUtility.scriptCompilationFailed;
             string staging = Path.Combine(StagingRoot, Safe(plan.target.version));
             try
             {
@@ -180,7 +234,9 @@ namespace OpenMMORPG.KitUpdater
             string manifestPath = AssetDatabase.GUIDToAssetPath(KitManifest.Guid);
             try
             {
+                Dictionary<string, KitOrigin> origins = KitOrigins.After(plan, KitOrigins.Load());
                 BackUp(plan, manifestPath, backup, record);
+                KitOrigins.Save(origins);
                 Write(plan, source, staging, manifestPath, record);
             }
             catch (Exception ex)
@@ -206,8 +262,14 @@ namespace OpenMMORPG.KitUpdater
                 backup = backup,
                 compareUrl = source.CompareUrl(plan.installed.tag),
                 kept = plan.actions.Where(a => a.kind == KitActionKind.KeptDeleted || a.kind == KitActionKind.PathTaken
-                                               || (a.kind == KitActionKind.EditedByYou && !a.overwrite))
-                    .Select(a => a.currentPath ?? a.targetPath).ToList(),
+                                               || (a.kind == KitActionKind.EditedByYou && a.choice == KitEditChoice.Keep && a.content))
+                    .Select(PlaceNow).ToList(),
+                merged = plan.actions.Where(a => a.WritesMerge).Select(PlaceNow).ToList(),
+                unmerged = Unmergeds(plan).Select(a => new Unmerged
+                    { guid = a.guid, path = PlaceNow(a), kitPath = a.path, release = KitOrigins.Origin(plan.target, a.guid) }).ToList(),
+                hadErrors = hadErrors,
+                addons = (addons ?? new KitAddon[0]).ToDictionary(a => a.folder, a => a.name),
+                outdatedAddons = (addons ?? new KitAddon[0]).Where(a => a.Outdated).Select(a => a.name).ToList(),
                 appliedTicks = DateTime.UtcNow.Ticks,
             };
             SaveState(state);
@@ -238,42 +300,34 @@ namespace OpenMMORPG.KitUpdater
                 Directory.Delete(D(staging), true);
             Directory.CreateDirectory(D(staging));
 
-            int done = 0;
-            using (var cancel = new CancellationTokenSource())
-            using (var slots = new SemaphoreSlim(Downloads))
+            return KitDownloads.Run(wanted, async (file, cancel) =>
             {
-                Task all = Task.WhenAll(wanted.Select(async file =>
-                {
-                    await slots.WaitAsync(cancel.Token).ConfigureAwait(false);
-                    try
-                    {
-                        byte[] data = await source.FetchAsync(file.Key, cancel.Token).ConfigureAwait(false);
-                        if (KitHash.Of((byte[])data.Clone()) != file.Value)
-                            throw new IOException(file.Key + " does not match the release's manifest.");
-                        string to = D(Path.Combine(staging, file.Key));
-                        Directory.CreateDirectory(Path.GetDirectoryName(to));
-                        File.WriteAllBytes(to, data);
-                        Interlocked.Increment(ref done);
-                    }
-                    finally
-                    {
-                        slots.Release();
-                    }
-                }));
-                while (!all.IsCompleted)
-                {
-                    if (EditorUtility.DisplayCancelableProgressBar("Update Open MMORPG",
-                            "Downloading " + plan.target.version + ": " + done + " of " + wanted.Count + " files", wanted.Count == 0 ? 1f : (float)done / wanted.Count))
-                    {
-                        cancel.Cancel();
-                        try { all.Wait(); } catch (Exception) { }
-                        return false;
-                    }
-                    Thread.Sleep(50);
-                }
-                all.GetAwaiter().GetResult(); // rethrows the first failure
-            }
-            return true;
+                byte[] data = await source.FetchAsync(file.Key, cancel).ConfigureAwait(false);
+                if (KitHash.Of((byte[])data.Clone()) != file.Value)
+                    throw new IOException(file.Key + " does not match the release's manifest.");
+                string to = D(Path.Combine(staging, file.Key));
+                Directory.CreateDirectory(Path.GetDirectoryName(to));
+                File.WriteAllBytes(to, data);
+            }, done => EditorUtility.DisplayCancelableProgressBar("Update Open MMORPG",
+                "Downloading " + plan.target.version + ": " + done + " of " + wanted.Count + " files", wanted.Count == 0 ? 1f : (float)done / wanted.Count));
+        }
+
+        /// <summary>The first file to be merged that is no longer the one the merge was made from, or null.</summary>
+        private static string ChangedSinceMerge(KitUpdatePlan plan)
+        {
+            return plan.actions.Where(a => a.WritesMerge && (!File.Exists(D(a.currentPath)) || KitHash.OfFile(D(a.currentPath)) != a.mergedFrom))
+                .Select(a => a.currentPath).FirstOrDefault();
+        }
+
+        /// <summary>The files left as the user has them that have versions to merge by hand.</summary>
+        private static IEnumerable<KitAction> Unmergeds(KitUpdatePlan plan)
+        {
+            return plan.actions.Where(a => a.kind == KitActionKind.EditedByYou && a.choice == KitEditChoice.Keep && a.merge != null && a.merge.merged != null);
+        }
+
+        private static string PlaceNow(KitAction action)
+        {
+            return action.kind == KitActionKind.EditedByYou ? action.targetPath : action.currentPath ?? action.targetPath;
         }
 
         private static void BackUp(KitUpdatePlan plan, string manifestPath, string backup, RestoreRecord record)
@@ -283,12 +337,30 @@ namespace OpenMMORPG.KitUpdater
             foreach (KitAction action in plan.actions.Where(a => a.Applies && a.currentPath != null))
                 Keep(action.currentPath, backup, record);
             Keep(manifestPath, backup, record);
+            if (File.Exists(KitOrigins.FilePath))
+                Keep(KitOrigins.FilePath, backup, record);
+            else
+                record.added.Add(KitOrigins.FilePath);
+            foreach (KitAction action in Unmergeds(plan))
+            {
+                foreach (string version in new[] { KitMerging.Original, KitMerging.Release, KitMerging.Conflicts })
+                {
+                    string from = D(Path.Combine(KitMerging.WorkRoot, version, action.path));
+                    if (!File.Exists(from))
+                        continue;
+                    string to = D(Path.Combine(backup, MergeFolder, version, action.path));
+                    Directory.CreateDirectory(Path.GetDirectoryName(to));
+                    File.Copy(from, to, true);
+                }
+            }
             File.WriteAllText(D(Path.Combine(backup, "README.txt")),
                 "Open MMORPG update from " + plan.installed.version + " to " + plan.target.version + ", " + DateTime.Now + ".\n\n" +
                 "This folder holds every kit file the update changed or deleted, as it was before, at its path in the project.\n" +
                 "Tools > Open MMORPG > Update > Check for Updates restores it. By hand: close Unity, delete the files listed under\n" +
                 "\"added\" in restore.json, move the files listed under \"moves\" back from \"to\" to \"from\", copy everything in\n" +
-                "files/ over the project, and open Unity.\n");
+                "files/ over the project, and open Unity.\n\n" +
+                "merge/, when there is one, is for the files you edited that the update left alone: each as it was before your edits\n" +
+                "(original/), as the new release has it (release/), and with both sets of changes and the conflicts marked (conflicts/).\n");
         }
 
         /// <summary>Copies a file (or just a folder's .meta) and its .meta into the backup.</summary>
@@ -352,6 +424,8 @@ namespace OpenMMORPG.KitUpdater
                             File.Copy(D(Path.Combine(staging, action.path + ".meta")), D(action.targetPath + ".meta"), true);
                         if (action.WritesContent)
                             File.Copy(D(Path.Combine(staging, action.path)), D(action.targetPath), true);
+                        else if (action.WritesMerge)
+                            File.WriteAllBytes(D(action.targetPath), action.merge.merged);
                     }
                     File.WriteAllText(D(manifestPath), source.ManifestText);
                 }
@@ -481,22 +555,123 @@ namespace OpenMMORPG.KitUpdater
             if (EditorUtility.scriptCompilationFailed)
             {
                 state.stage = "failed";
-                state.message = "Open MMORPG " + state.to + " was written, but the project does not compile.";
+                state.brokenAddons = s_failing.Select(f => KitAddonCatalog.OwnerOf(f, state.addons)).Where(n => n != null).Distinct().OrderBy(n => n).ToList();
+                bool onlyAddons = s_failing.Count > 0 && s_failing.All(f => KitAddonCatalog.OwnerOf(f, state.addons) != null);
+                state.message = FailureMessage(state, onlyAddons);
                 SaveState(state);
-                if (!Application.isBatchMode && EditorUtility.DisplayDialog("Update Open MMORPG",
-                        state.message + " The Console lists the errors. Restore " + state.from + " from the backup?",
-                        "Restore " + state.from, "Keep " + state.to))
-                    Restore(state.backup);
+                if (Application.isBatchMode)
+                {
+                    Debug.LogWarning(state.message);
+                    return;
+                }
+                AskAboutFailure(state, onlyAddons);
             }
             else
             {
                 state.stage = "done";
                 state.message = "Updated Open MMORPG from " + state.from + " to " + state.to + ".";
                 SaveState(state);
-                Debug.Log(state.message + (state.kept.Count > 0 ? " " + state.kept.Count + " kit file(s) you had edited were left as they were." : ""));
+                Debug.Log(state.message +
+                          (state.merged.Count > 0 ? " " + state.merged.Count + " kit file(s) you had edited were merged with the release's changes." : "") +
+                          (state.kept.Count > 0 ? " " + state.kept.Count + " kit file(s) you had edited were left as they were." : ""));
                 if (!Application.isBatchMode)
                     KitUpdateWindow.Open();
             }
+        }
+
+        /// <param name="onlyAddons">Every script with an error belongs to an addon.</param>
+        public static string FailureMessage(State state, bool onlyAddons)
+        {
+            string written = "Open MMORPG " + state.to + " was written";
+            string addons = string.Join(", ", state.brokenAddons);
+            if (onlyAddons)
+                return written + ". These addons do not compile with it yet: " + addons + ". Update them in the Addon Manager to finish.";
+            string message = state.hadErrors
+                ? written + ". The project had compile errors before the update, and still has some."
+                : written + ", but the project does not compile.";
+            if (state.brokenAddons.Count > 0)
+                message += " Some are in addons, which may need updating: " + addons + ".";
+            // An addon that extends or shadows a kit type can break the kit's own scripts, so where the errors are does not clear it.
+            List<string> suspects = state.outdatedAddons.Except(state.brokenAddons).ToList();
+            if (suspects.Count > 0)
+                message += " These addons have a newer version, which may be what is needed: " + string.Join(", ", suspects) + ".";
+            if (state.unmerged.Count > 0)
+                message += " " + state.unmerged.Count + " file(s) you edited were left without the release's changes, which the rest of the kit may need: " +
+                           "Check for Updates lists them, to merge by hand.";
+            if (state.merged.Count > 0)
+                message += " " + state.merged.Count + " file(s) were merged with your edits; if the errors are in one of those, your copy of it is in the backup.";
+            return message;
+        }
+
+        /// <summary>Offers what fits: the addons to update, or the backup. After errors that were there before, neither is pressed on the user.</summary>
+        private static void AskAboutFailure(State state, bool onlyAddons)
+        {
+            const string title = "Update Open MMORPG";
+            string message = state.message + " The Console lists the errors.";
+            if (state.brokenAddons.Count > 0 || state.outdatedAddons.Count > 0)
+            {
+                int answer = EditorUtility.DisplayDialogComplex(title, message, "Open Addon Manager", "Keep " + state.to, "Restore " + state.from);
+                if (answer == 0)
+                    EditorApplication.ExecuteMenuItem(KitAddonCatalog.ManagerMenu);
+                else if (answer == 2)
+                    Restore(state.backup);
+            }
+            else if (state.hadErrors)
+            {
+                KitUpdateWindow.Open();
+            }
+            else if (EditorUtility.DisplayDialog(title, message + " Restore " + state.from + " from the backup?", "Restore " + state.from, "Keep " + state.to))
+            {
+                Restore(state.backup);
+            }
+            else if (state.unmerged.Count > 0)
+            {
+                KitUpdateWindow.Open();
+            }
+        }
+
+        /// <summary>The earlier updates whose backups are still there, newest first.</summary>
+        public static List<KitPastUpdate> PastUpdates()
+        {
+            var past = new List<KitPastUpdate>();
+            if (!Directory.Exists(BackupRoot))
+                return past;
+            // The folder names start with the date and time.
+            foreach (string backup in Directory.GetDirectories(BackupRoot).OrderByDescending(d => Path.GetFileName(d), StringComparer.Ordinal))
+            {
+                try
+                {
+                    var record = JsonConvert.DeserializeObject<RestoreRecord>(File.ReadAllText(D(Path.Combine(backup, RestoreFile))));
+                    string manifest = record.files.FirstOrDefault(f => f.EndsWith(KitManifest.KitRelativePath, StringComparison.Ordinal));
+                    if (manifest == null)
+                        continue;
+                    past.Add(new KitPastUpdate
+                    {
+                        from = KitManifest.Parse(File.ReadAllText(D(Path.Combine(backup, "files", manifest)))),
+                        to = record.to,
+                        changed = new HashSet<string>(record.files),
+                    });
+                }
+                catch (Exception)
+                {
+                    // A backup the user has thinned out or that is damaged says nothing.
+                }
+            }
+            return past;
+        }
+
+        /// <summary>The user merged one of the last update's files by hand.</summary>
+        public static void MarkMerged(Unmerged file)
+        {
+            Dictionary<string, KitOrigin> origins = KitOrigins.Load();
+            origins[file.guid] = file.release;
+            KitOrigins.Save(origins);
+            State state = LoadState();
+            if (state == null)
+                return;
+            state.unmerged.RemoveAll(u => u.guid == file.guid);
+            state.kept.Remove(file.path);
+            SaveState(state);
         }
 
         private static string D(string path)

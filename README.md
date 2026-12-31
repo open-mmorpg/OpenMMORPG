@@ -136,7 +136,17 @@ Two more defaults to change before going public. A server says so in its log at 
 
 ## Updating Open MMORPG
 
-Tools → Open MMORPG → Update → **Check for Updates** updates the kit in place. It downloads only the files that changed since the release you installed, and it never overwrites a kit file you have edited without asking: those are listed with an **Overwrite** box, unticked, and the summary afterwards lists what was kept and links to the upstream changes. Files you deleted stay deleted, nothing is added inside a kit folder you deleted, and files you moved are updated where you put them. Everything the update changes is backed up to `OpenMMORPGBackups` beside `Assets` first, and if the result does not compile it offers to restore the backup; the window can restore the last update at any time. A project switched to the HDRP content counts that content as the kit's own: its HDRP files are not listed as your edits, and they are updated to the new release's HDRP versions, never to its URP ones.
+Tools → Open MMORPG → Update → **Check for Updates** updates the kit in place. It downloads only the files that changed since the release you installed, and it never overwrites a kit file you have edited without asking. Files you deleted stay deleted, nothing is added inside a kit folder you deleted, and files you moved are updated where you put them. Everything the update changes is backed up to `OpenMMORPGBackups` beside `Assets` first, and if the result does not compile it offers to restore the backup; the window can restore the last update at any time. A project switched to the HDRP content counts that content as the kit's own: its HDRP files are not listed as your edits, and they are updated to the new release's HDRP versions, never to its URP ones.
+
+**Files you edited** that the release also changed are listed first, each with a choice:
+
+- **Merge** writes your edits and the release's changes into one file. It is offered, and chosen, for code and plain text where the two don't conflict.
+- **Keep Mine** leaves your file as it is, without the release's changes. It is chosen when both sides changed the same lines, and for everything that isn't merged: scenes, prefabs and other assets, where a merge by lines could break the asset without showing it.
+- **Overwrite** takes the release's file.
+
+**Compare** opens your file beside the release's in the diff tool set in Preferences → External Tools. After the update the window keeps listing the files that had conflicts, with what you need to merge them by hand; press **Merged** when you have done one. Until then, the next update still offers the changes your file lacks. The kit remembers which release each of those files is based on in `ProjectSettings/OpenMMORPGKitEdits.json`, so commit that file with your project.
+
+**Addons** may need updating together with the kit. The window lists the installed ones that have a newer version. Update the kit first, then those addons in the Addon Manager. The project may not compile in between; choose to keep the new kit when the updater asks. Compile errors don't stop an update, so if an addon that needs a newer kit broke your project, updating the kit is the way out. If Unity asks about Safe Mode when you open such a project, choose **Ignore**, because the kit's menus are not there in Safe Mode.
 
 If a release needs a newer version of a Unity package, the window lists it with a button to Package Manager; the updater never adds, upgrades or removes packages itself, and updates once you have.
 

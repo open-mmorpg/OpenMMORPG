@@ -12,6 +12,7 @@ using UnityEngine.Networking;
 using System.Collections.Generic;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using OpenMMORPG.KitUpdater;
 
 namespace OpenMMORPG.AddonManager
 {
@@ -140,6 +141,8 @@ namespace OpenMMORPG.AddonManager
 							pkg.guid = json["guid"]?.ToString();
 							pkg.latestVersion = json["version"]?.ToString();
 							pkg.updateDate = json["updateDate"]?.ToString();
+
+							pkg.requires = KitAddonRequirements.Of(json);
 
 							pkg.isCore = string.Equals(json["isCore"]?.ToString(), "true");
 
