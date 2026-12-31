@@ -23,6 +23,9 @@ What changed in each release of Open MMORPG, newest first. To update, use
   product such as UMA, or a scripting define. It keeps working while the project has compile
   errors, and downloads an addon before removing the installed version, so a failed download
   changes nothing.
+- **Fixed: a bank deposit could lose the player's gold.** When the request to the database broke
+  with an exception, the map server treated the deposit as done: the gold was gone and the bank
+  showed 0. The player now gets the gold and the fee back, for the player and the guild bank.
 
 For addon authors:
 
