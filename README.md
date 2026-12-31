@@ -54,7 +54,7 @@ Open MMORPG targets **Unity 6000.0** (Unity 6 LTS) or newer and runs on the **Un
 
 1. **Import the kit**
 
-Get Open MMORPG from the Unity Asset Store and import it from Window → **Package Manager** → My Assets, or download `OpenMMORPG.unitypackage` from the [latest release](https://github.com/open-mmorpg/OpenMMORPG/releases/latest) and import it via Assets → Import Package → **Custom Package**. Either way the kit lands in `Assets/OpenMMORPG`.
+Get Open MMORPG from the Unity Asset Store and import it from Window → **Package Manager** → My Assets, or download `OpenMMORPG-<version>.unitypackage` from the [latest release](https://github.com/open-mmorpg/OpenMMORPG/releases/latest) and import it via Assets → Import Package → **Custom Package**. Either way the kit lands in `Assets/OpenMMORPG`.
 
 2. **Import the project settings**
 

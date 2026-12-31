@@ -39,6 +39,10 @@ python "Tools~/build_unitypackage.py" kit . Assets/OpenMMORPG OpenMMORPG.unitypa
 
 ## Cutting a release
 
+`CHANGELOG.md` collects what changed under `## Unreleased`. Before tagging, merge a pull request
+that renames that heading to `## X.Y.Z (date)` and adds anything it lacks, because the tag can't
+be moved to a later commit.
+
 1. With `master` checked out, clean and level with `origin/master`, run
    `make release patch` (or `minor`, `major`) from the kit root, or
    `python "Tools~/release.py" patch` without make. It bumps the newest `vX.Y.Z` tag, runs
@@ -56,8 +60,9 @@ python "Tools~/build_unitypackage.py" kit . Assets/OpenMMORPG OpenMMORPG.unitypa
 4. When it is good, make it the official release with
    `gh release edit v1.1.0 --prerelease=false --latest`, or on GitHub edit the release,
    untick "Set as a pre-release", tick "Set as the latest release" and update it. When it
-   is not, delete it and its tag (`gh release delete v1.1.0 --cleanup-tag`, then
-   `git tag -d v1.1.0`), fix master and release again.
+   is not, leave it as a pre-release, fix master and release the next patch version. Don't
+   delete it to tag again: the repository has immutable releases on, so the tag name of a
+   deleted release can never be used again.
 5. Upload that archive to the Asset Store through Unity's Asset Store Tools.
 
 To rehearse without publishing, run the workflow by hand from the Actions tab. It

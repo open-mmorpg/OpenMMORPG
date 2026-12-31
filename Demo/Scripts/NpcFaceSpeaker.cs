@@ -29,7 +29,7 @@ namespace MultiplayerARPG
     ///
     /// Belongs on every NPC entity prefab; `DemoEntityBuilder.BuildNpc` and the wildlife builder
     /// put it there. A network behaviour, so the map server build must carry it too
-    /// (**Build Map Server**).
+    /// (**Build Demo Map Server**).
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NpcEntity))]

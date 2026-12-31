@@ -25,7 +25,7 @@ namespace MultiplayerARPG
     /// peer by <c>DemoEntitySetting</c> as it wakes, before the spawn, which is when the network identity
     /// collects its behaviours. Sync elements are keyed by type and field name, not by component order, so
     /// being added at run time rather than on the prefab costs nothing - but other players' counts need the
-    /// map server to have it too (**Build Map Server** after adding it).
+    /// map server to have it too (**Build Demo Map Server** after adding it).
     /// </summary>
     [DisallowMultipleComponent]
     public class QuiverArrowCount : LiteNetLibBehaviour
