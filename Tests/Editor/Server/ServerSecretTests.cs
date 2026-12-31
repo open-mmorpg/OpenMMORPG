@@ -338,6 +338,8 @@ namespace OpenMMORPG.Tests
             Assert.That(proof.Check(Secret, Noon), Is.EqualTo(ServerSecretCheck.WrongHash));
         }
 
+#if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
+        // ServerPeerGate is server code, which only compiles for standalone targets
         [Test]
         public void AProofIsAcceptedOnceAndForgottenWhenItIsTooOldToBeValid()
         {
@@ -349,6 +351,7 @@ namespace OpenMMORPG.Tests
             Assert.That(gate.TryUseProof("c", Noon + 100, Noon + 100), Is.True);
             Assert.That(gate.TryUseProof("a", Noon, Noon + 100), Is.True);
         }
+#endif
 
         [Test]
         public void TheConnectKeyAndWebApiKeyTheKitShipsWithAreWarnedAbout()
