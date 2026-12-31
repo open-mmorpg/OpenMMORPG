@@ -7,8 +7,10 @@ What changed in each release of Open MMORPG, newest first. To update, use
 
 - **Start from a blank project.** **Tools > Open MMORPG > Create Blank Project** makes the least a
   new game needs in a folder of its own, `Assets/MyGame`: an empty map, one placeholder character, a
-  title screen, and a bag, menu and settings. It runs in singleplayer and on a LAN, and uses nothing
-  from the demo, so you can delete `Demo`.
+  title screen, and a bag, menu and settings. It runs in singleplayer, on a LAN and as an MMO with
+  its own accounts and servers, and uses nothing from the demo, so you can delete `Demo`.
+- **Build Map Server** (**Tools > Open MMORPG > Build**) builds the program that hosts the maps of
+  your own game's MMO version. The demo keeps its own command.
 - **The updater can merge your edits with a release's changes.** For code and plain text you edited
   that the release also changed, **Check for Updates** now offers **Merge**, chosen when the two
   don't conflict. **Keep Mine** and **Overwrite** are still there, and **Compare** shows both

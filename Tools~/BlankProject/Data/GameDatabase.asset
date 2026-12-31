@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: GameDatabase
   m_EditorClassIdentifier: 
   playerCharacterEntities:
-  - {fileID: 3076510621400895319, guid: f9eb0e4f6542023448d9725b976a48b5, type: 3}
+  - {fileID: 2199191251840974910, guid: f9eb0e4f6542023448d9725b976a48b5, type: 3}
   monsterCharacterEntities: []
   vehicleEntities: []
   otherNetworkObjects: []

@@ -34,6 +34,7 @@ PACKAGE_ASSETS = {
     "4e29b1a8efbd4b44bb3f3716e73f07ff",  # com.unity.ugui/Runtime/UGUI/UI/Core/Button.cs
     "dc42784cf147c0c48a680349fa168899",  # com.unity.ugui/Runtime/UGUI/UI/Core/GraphicRaycaster.cs
     "fe87c0e1cc204ed48ad3b37840f39efc",  # com.unity.ugui/Runtime/UGUI/UI/Core/Image.cs
+    "d199490a83bb2b844b9695cbf13b01ef",  # com.unity.ugui/Runtime/UGUI/UI/Core/InputField.cs
     "0cd44c1031e13a943bb63640046fad76",  # com.unity.ugui/Runtime/UGUI/UI/Core/Layout/CanvasScaler.cs
     "3245ec927659c4140ac4f8d17403cc18",  # com.unity.ugui/Runtime/UGUI/UI/Core/Layout/ContentSizeFitter.cs
     "8a8695521f0d02e499659fee002a26c2",  # com.unity.ugui/Runtime/UGUI/UI/Core/Layout/GridLayoutGroup.cs

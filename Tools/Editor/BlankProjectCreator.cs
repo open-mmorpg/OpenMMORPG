@@ -17,7 +17,8 @@ namespace OpenMMORPG.Setup
 {
     /// <summary>
     /// `Tools > Open MMORPG > Create Blank Project` makes the least a new game needs in a folder of its own: an empty
-    /// map, one placeholder character, a title screen and a few windows, all set up to run in singleplayer and on a LAN.
+    /// map, one placeholder character, a title screen and a few windows, all set up to run in singleplayer, on a LAN and as
+    /// an MMO. The MMO version has an init and a home scene of its own, and needs a map server (<see cref="MapServerBuilder"/>).
     ///
     /// The game is packed in Tools/Install/OpenMMORPG_BlankProject.zip, made from Tools~/BlankProject. Each one that is
     /// made gets new GUIDs and scene names of its own, so several can live in one project, and none of them uses the
@@ -32,7 +33,8 @@ namespace OpenMMORPG.Setup
         // What stands in the archive where the game's name goes: in file and scene names, and in texts.
         internal const string NameToken = "BLANKNAME";
         internal const string TitleToken = "BLANKTITLE";
-        private static readonly string[] SceneNames = { "Init", "Home", "Map" };
+        internal const string MmoInitScene = "InitMMO";
+        internal static readonly string[] SceneNames = { "Init", "Home", MmoInitScene, "HomeMMO", "Map" };
 
         private static readonly string[] StandardShaders = { "Standard", "Universal Render Pipeline/Lit", "HDRP/Lit", "Hidden/InternalErrorShader" };
 
@@ -59,7 +61,7 @@ namespace OpenMMORPG.Setup
             string missing = ProjectSettingsCheck.Describe();
             if (missing.Length == 0)
             {
-                EditorUtility.DisplayDialog(WindowTitle, made + "Press Play to try it.", "OK");
+                EditorUtility.DisplayDialog(WindowTitle, made + "Press Play to try it.\n\nFor the MMO version, open " + Path.GetFileName(folder) + MmoInitScene + " beside it.", "OK");
                 return;
             }
             if (EditorUtility.DisplayDialog(WindowTitle,
@@ -108,7 +110,7 @@ namespace OpenMMORPG.Setup
             AssetDatabase.SaveAssets();
             EditorSceneManager.OpenScene(scenes[0]);
             EditorGUIUtility.PingObject(AssetDatabase.LoadAssetAtPath<SceneAsset>(scenes[0]));
-            Debug.Log("[Open MMORPG] Made a blank project in " + folder + " and added its three scenes to the scene list. Press Play in " + name + "Init to try it.");
+            Debug.Log("[Open MMORPG] Made a blank project in " + folder + " and added its scenes to the scene list. Press Play in " + name + "Init to try it, or in " + name + MmoInitScene + " for the MMO version.");
             return folder;
         }
 
@@ -120,7 +122,10 @@ namespace OpenMMORPG.Setup
                 .FirstOrDefault(path => path.EndsWith("/" + ArchiveName + ".zip"));
         }
 
-        /// <summary>MyGame, or MyGame2, MyGame3... when that folder, or a scene the game would be named like, exists.</summary>
+        /// <summary>
+        /// MyGame, or MyGame2, MyGame3... when that folder, or a scene the game would be named like, exists. Also when
+        /// a deleted game of that name left its accounts or its map server, which don't fit a new one.
+        /// </summary>
         private static string FreeName()
         {
             var scenes = new HashSet<string>(AssetDatabase.FindAssets("t:Scene").Select(g => Path.GetFileNameWithoutExtension(AssetDatabase.GUIDToAssetPath(g))), StringComparer.OrdinalIgnoreCase);
@@ -130,6 +135,7 @@ namespace OpenMMORPG.Setup
                 string path = "Assets/" + name;
                 // Unity loads scenes by name, so two scenes must not share one.
                 if (!Directory.Exists(path) && !File.Exists(path) && !File.Exists(path + ".meta") &&
+                    !File.Exists(name + ".sqlite3") && !Directory.Exists("builds/" + name + "Server") &&
                     !SceneNames.Any(s => scenes.Contains(name + s)))
                     return name;
             }

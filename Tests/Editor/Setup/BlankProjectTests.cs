@@ -57,7 +57,7 @@ namespace OpenMMORPG.Tests
         [Test]
         public void ItsScenesAreInTheSceneListAndTheFirstIsOpen()
         {
-            string[] scenes = new[] { "Init", "Home", "Map" }.Select(s => _folder + "/Scenes/" + Name + s + ".unity").ToArray();
+            string[] scenes = BlankProjectCreator.SceneNames.Select(s => _folder + "/Scenes/" + Name + s + ".unity").ToArray();
             Assert.That(EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path), Is.SupersetOf(scenes));
             Assert.That(BlankProjectCreator.SharedScenes.Where(s => s.enabled).Select(s => s.path), Is.SupersetOf(scenes));
             Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(scenes[0]));
@@ -107,6 +107,18 @@ namespace OpenMMORPG.Tests
             Assert.That(database.playerCharacters, Has.Length.EqualTo(1).And.All.Not.Null);
             Assert.That(database.mapInfos, Has.Length.EqualTo(1).And.All.Not.Null);
             Assert.That(database.mapInfos[0].Id, Is.EqualTo(Name + "Map"));
+        }
+
+        [Test]
+        public void ItsMapServerIsItsOwn()
+        {
+            string init = _folder + "/Scenes/" + Name + BlankProjectCreator.MmoInitScene + ".unity";
+            Assert.That(MapServerBuilder.FindInitScenes(), Does.Contain(init));
+            Assert.That(MapServerBuilder.ExePath(init), Is.EqualTo("./builds/" + Name + "Server/" + Name + "Server.exe"));
+            string[] scenes = MapServerBuilder.ScenesFor(init);
+            Assert.That(scenes[0], Is.EqualTo(init));
+            Assert.That(scenes, Does.Contain(_folder + "/Scenes/" + Name + "Map.unity"));
+            Assert.That(scenes, Has.None.Contains("/Demo/"));
         }
 
         private static void AssertScripts(GameObject root, string path)

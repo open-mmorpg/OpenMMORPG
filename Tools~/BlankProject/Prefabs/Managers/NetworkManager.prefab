@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &2670514319808177534
+--- !u!1 &5705216082608217
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,10 +8,10 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 4727556296803716129}
-  - component: {fileID: 2839363437718194887}
-  - component: {fileID: 6471933878189078029}
-  - component: {fileID: 1706057316898765015}
+  - component: {fileID: 6165527638064642632}
+  - component: {fileID: 5594220396501865066}
+  - component: {fileID: 9200810466294750616}
+  - component: {fileID: 6450809019512358840}
   m_Layer: 0
   m_Name: NetworkManager
   m_TagString: Untagged
@@ -19,13 +19,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &4727556296803716129
+--- !u!4 &6165527638064642632
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2670514319808177534}
+  m_GameObject: {fileID: 5705216082608217}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 3}
@@ -34,13 +34,13 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2839363437718194887
+--- !u!114 &5594220396501865066
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2670514319808177534}
+  m_GameObject: {fileID: 5705216082608217}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4884384bff23a9c439e7ce9681ea5724, type: 3}
@@ -107,13 +107,13 @@ MonoBehaviour:
   limitByPoolingSize: 1
   manuallyApplyOwnerChanges: 0
   keptObjectAdoptDistance: 10
---- !u!114 &6471933878189078029
+--- !u!114 &9200810466294750616
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2670514319808177534}
+  m_GameObject: {fileID: 5705216082608217}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ee13c7c5631aacf45bcc60e5a5a8939b, type: 3}
@@ -157,16 +157,16 @@ MonoBehaviour:
   selectedCharacterSummonBuffs: []
   selectedCharacterStorageItems: []
   enableGmCommands: 0
---- !u!114 &1706057316898765015
+--- !u!114 &6450809019512358840
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2670514319808177534}
+  m_GameObject: {fileID: 5705216082608217}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ea0153bad48b072499e0114b20deb608, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  assets: {fileID: 2839363437718194887}
+  assets: {fileID: 5594220396501865066}
