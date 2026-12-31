@@ -15,6 +15,9 @@ namespace MultiplayerARPG.MMO
         UniTask<int> GetGold(string userId);
         UniTask<int> ChangeGold(string userId, int amount);
         UniTask<int> GetCash(string userId);
+        /// <summary>
+        /// Adds to the user's cash and returns the new amount. Taking more than the user has, or an unknown user, changes nothing and returns -1.
+        /// </summary>
         UniTask<int> ChangeCash(string userId, int amount);
         UniTask UpdateAccessToken(string userId, string accessToken);
         UniTask CreateUserLogin(string username, string password, string email);

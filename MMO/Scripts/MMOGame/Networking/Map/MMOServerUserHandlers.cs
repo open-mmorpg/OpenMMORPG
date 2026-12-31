@@ -109,6 +109,70 @@ namespace MultiplayerARPG.MMO
 #endif
 
 #if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
+        public override async UniTask<bool> ChangeUserGoldAsync(string userId, int gold)
+        {
+            DatabaseApiResult<GoldResp> resp;
+            try
+            {
+                resp = await DatabaseClient.ChangeGoldAsync(new ChangeGoldReq()
+                {
+                    UserId = userId,
+                    ChangeAmount = gold,
+                });
+                bool isChanged = resp.IsSuccess && resp.Response.Gold >= 0;
+                if (!isChanged)
+                {
+                    // The amount this server knows may be out of date, another character of the user can spend it on another map server
+                    resp = await DatabaseClient.GetGoldAsync(new GetGoldReq()
+                    {
+                        UserId = userId,
+                    });
+                }
+                if (resp.IsSuccess && TryGetPlayerCharacterByUserId(userId, out IPlayerCharacterData playerCharacter))
+                    playerCharacter.UserGold = resp.Response.Gold;
+                return isChanged;
+            }
+            catch (System.Exception ex)
+            {
+                UnityEngine.Debug.LogException(ex);
+                return false;
+            }
+        }
+#endif
+
+#if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
+        public override async UniTask<bool> ChangeUserCashAsync(string userId, int cash)
+        {
+            DatabaseApiResult<CashResp> resp;
+            try
+            {
+                resp = await DatabaseClient.ChangeCashAsync(new ChangeCashReq()
+                {
+                    UserId = userId,
+                    ChangeAmount = cash,
+                });
+                bool isChanged = resp.IsSuccess;
+                if (!isChanged)
+                {
+                    // The amount this server knows may be out of date, another character of the user can spend it on another map server
+                    resp = await DatabaseClient.GetCashAsync(new GetCashReq()
+                    {
+                        UserId = userId,
+                    });
+                }
+                if (resp.IsSuccess && TryGetPlayerCharacterByUserId(userId, out IPlayerCharacterData playerCharacter))
+                    playerCharacter.UserCash = resp.Response.Cash;
+                return isChanged;
+            }
+            catch (System.Exception ex)
+            {
+                UnityEngine.Debug.LogException(ex);
+                return false;
+            }
+        }
+#endif
+
+#if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
         public override async UniTask<UITextKeys> ValidateCharacterName(string characterName)
         {
             ProfanityDetectResult profanityDetectResult = await MapNetworkManager.ChatProfanityDetector.Proceed(characterName);

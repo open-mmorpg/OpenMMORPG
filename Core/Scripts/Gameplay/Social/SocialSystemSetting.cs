@@ -1,4 +1,5 @@
-﻿using Insthync.UnityEditorUtils;
+﻿using Cysharp.Threading.Tasks;
+using Insthync.UnityEditorUtils;
 using System.Collections.Generic;
 using UnityEngine;
 #if UNITY_EDITOR
@@ -153,19 +154,66 @@ namespace MultiplayerARPG
             return true;
         }
 
-        public void DecreaseCreateGuildResource(IPlayerCharacterData character)
+        /// <summary>
+        /// Takes the price of a guild. Create the guild only after this returns `TRUE`
+        /// </summary>
+        /// <param name="character"></param>
+        /// <param name="decreasedItems">The items which were taken are added to this, for `ReturnCreateGuildResource`</param>
+        /// <returns>`FALSE` if it can't be paid, then nothing was taken</returns>
+        public async UniTask<bool> DecreaseCreateGuildResource(IPlayerCharacterData character, List<CharacterItem> decreasedItems)
         {
+            // Something may have been spent since the request was validated
+            if (!CanCreateGuild(character))
+                return false;
             if (createGuildRequireItems != null)
             {
                 foreach (ItemAmount requireItem in createGuildRequireItems)
                 {
-                    if (requireItem.item != null && requireItem.amount > 0)
-                        character.DecreaseItems(requireItem.item.DataId, requireItem.amount);
+                    if (requireItem.item == null || requireItem.amount <= 0)
+                        continue;
+                    List<CharacterItem> itemsBefore = new List<CharacterItem>(character.NonEquipItems);
+                    if (!character.DecreaseItems(requireItem.item.DataId, requireItem.amount, out Dictionary<int, int> decreasedAmounts))
+                    {
+                        // The same item is listed more than once, and there isn't enough for all of them
+                        ReturnItems(character, decreasedItems);
+                        return false;
+                    }
+                    foreach (KeyValuePair<int, int> decreasedAmount in decreasedAmounts)
+                    {
+                        CharacterItem decreasedItem = itemsBefore[decreasedAmount.Key];
+                        decreasedItem.amount = decreasedAmount.Value;
+                        decreasedItems.Add(decreasedItem);
+                    }
                 }
                 character.FillEmptySlots();
             }
-            // Decrease required gold
-            GameInstance.Singleton.GameplayRule.DecreaseCurrenciesWhenCreateGuild(character, this);
+            if (!await GameInstance.Singleton.GameplayRule.DecreaseCurrenciesWhenCreateGuild(character, this))
+            {
+                ReturnItems(character, decreasedItems);
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Gives back what `DecreaseCreateGuildResource` took, when the guild couldn't be created
+        /// </summary>
+        /// <param name="character"></param>
+        /// <param name="decreasedItems"></param>
+        public async UniTask ReturnCreateGuildResource(IPlayerCharacterData character, List<CharacterItem> decreasedItems)
+        {
+            await GameInstance.Singleton.GameplayRule.ReturnCurrenciesWhenCreateGuildFailed(character, this);
+            ReturnItems(character, decreasedItems);
+        }
+
+        private static void ReturnItems(IPlayerCharacterData character, List<CharacterItem> items)
+        {
+            if (items.Count == 0)
+                return;
+            character.IncreaseItems(items, onFail: item =>
+                Debug.LogError($"[Guild] No room to give back an item for a guild which wasn't created. characterId={character.Id} itemDataId={item.dataId} amount={item.amount}"));
+            character.FillEmptySlots();
+            items.Clear();
         }
 
         public void Migrate()

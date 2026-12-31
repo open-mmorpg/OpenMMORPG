@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using Cysharp.Threading.Tasks;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Pool;
 
@@ -605,15 +606,65 @@ namespace MultiplayerARPG
             return true;
         }
 
-        public virtual void DecreaseCurrenciesWhenCreateGuild(IPlayerCharacterData character, SocialSystemSetting setting)
+        /// <summary>
+        /// Takes the price of a guild before the guild is created. Account gold and cash are taken from the database, which knows if the user still has them.
+        /// If you override this, override `ReturnCurrenciesWhenCreateGuildFailed` too
+        /// </summary>
+        /// <param name="character"></param>
+        /// <param name="setting"></param>
+        /// <returns>`FALSE` if it can't be paid, then nothing was taken and the guild must not be created</returns>
+        public virtual async UniTask<bool> DecreaseCurrenciesWhenCreateGuild(IPlayerCharacterData character, SocialSystemSetting setting)
         {
-            if (setting.CreateGuildRequiredGold > 0)
-                character.Gold -= setting.CreateGuildRequiredGold;
-            if (setting.CreateGuildRequiredCash > 0)
-                GameInstance.ServerUserHandlers.ChangeUserCash(character.UserId, -setting.CreateGuildRequiredCash);
+            // Something may have been spent since the request was validated
+            if (!CurrenciesEnoughToCreateGuild(character, setting))
+                return false;
+            // What this server holds goes first, so it can't be spent on something else while waiting for the database
+            bool useUserGold = GameInstance.Singleton.goldStoreMode == GoldStoreMode.UserGoldOnly;
+            int characterGold = useUserGold ? 0 : Mathf.Max(0, setting.CreateGuildRequiredGold);
+            int userGold = useUserGold ? Mathf.Max(0, setting.CreateGuildRequiredGold) : 0;
             CurrencyAmounts requireCurrencies = setting.IndexedCreateGuildRequireCurrencies;
+            if (characterGold > 0)
+                character.Gold -= characterGold;
             if (!requireCurrencies.IsEmpty)
                 character.DecreaseCurrencies(requireCurrencies);
+            bool isUserGoldTaken = userGold <= 0 || await GameInstance.ServerUserHandlers.ChangeUserGoldAsync(character.UserId, -userGold);
+            if (isUserGoldTaken && (setting.CreateGuildRequiredCash <= 0 || await GameInstance.ServerUserHandlers.ChangeUserCashAsync(character.UserId, -setting.CreateGuildRequiredCash)))
+                return true;
+            // Give back what was taken, the account's first: that also works when the player left meanwhile
+            if (isUserGoldTaken && userGold > 0)
+                await ReturnUserGold(character.UserId, userGold);
+            if (characterGold > 0)
+                character.Gold = character.Gold.Increase(characterGold);
+            if (!requireCurrencies.IsEmpty)
+                character.IncreaseCurrencies(requireCurrencies);
+            return false;
+        }
+
+        /// <summary>
+        /// Gives back what `DecreaseCurrenciesWhenCreateGuild` took, when the guild couldn't be created
+        /// </summary>
+        /// <param name="character"></param>
+        /// <param name="setting"></param>
+        public virtual async UniTask ReturnCurrenciesWhenCreateGuildFailed(IPlayerCharacterData character, SocialSystemSetting setting)
+        {
+            // The account's first: that also works when the player left meanwhile
+            string userId = character.UserId;
+            bool useUserGold = GameInstance.Singleton.goldStoreMode == GoldStoreMode.UserGoldOnly;
+            if (setting.CreateGuildRequiredCash > 0 && !await GameInstance.ServerUserHandlers.ChangeUserCashAsync(userId, setting.CreateGuildRequiredCash))
+                Debug.LogError($"[Guild] Can't give back the cash for a guild which wasn't created. userId={userId} cash={setting.CreateGuildRequiredCash}");
+            if (setting.CreateGuildRequiredGold > 0 && useUserGold)
+                await ReturnUserGold(userId, setting.CreateGuildRequiredGold);
+            if (setting.CreateGuildRequiredGold > 0 && !useUserGold)
+                character.Gold = character.Gold.Increase(setting.CreateGuildRequiredGold);
+            CurrencyAmounts requireCurrencies = setting.IndexedCreateGuildRequireCurrencies;
+            if (!requireCurrencies.IsEmpty)
+                character.IncreaseCurrencies(requireCurrencies);
+        }
+
+        private static async UniTask ReturnUserGold(string userId, int gold)
+        {
+            if (!await GameInstance.ServerUserHandlers.ChangeUserGoldAsync(userId, gold))
+                Debug.LogError($"[Guild] Can't give back the gold for a guild which wasn't created. userId={userId} gold={gold}");
         }
 
         public virtual Reward MakeMonsterReward(MonsterCharacter monster, int level)

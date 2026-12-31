@@ -208,6 +208,22 @@ namespace MultiplayerARPG
         void ChangeUserCash(string userId, int cash);
 
         /// <summary>
+        /// Change user gold and wait for it. Use this instead of `ChangeUserGold` when something depends on it, such as what the gold pays for
+        /// </summary>
+        /// <param name="userId"></param>
+        /// <param name="gold"></param>
+        /// <returns>`FALSE` if the user doesn't have that much or it failed, then nothing was changed</returns>
+        UniTask<bool> ChangeUserGoldAsync(string userId, int gold);
+
+        /// <summary>
+        /// Change user cash and wait for it. Use this instead of `ChangeUserCash` when something depends on it, such as what the cash pays for
+        /// </summary>
+        /// <param name="userId"></param>
+        /// <param name="cash"></param>
+        /// <returns>`FALSE` if the user doesn't have that much or it failed, then nothing was changed</returns>
+        UniTask<bool> ChangeUserCashAsync(string userId, int cash);
+
+        /// <summary>
         /// Check if the character name is existed or not
         /// </summary>
         /// <param name="characterName"></param>

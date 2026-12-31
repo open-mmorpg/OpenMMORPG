@@ -1,5 +1,6 @@
 ﻿using Cysharp.Threading.Tasks;
 using LiteNetLibManager;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MultiplayerARPG.MMO
@@ -181,7 +182,7 @@ namespace MultiplayerARPG.MMO
         public async UniTaskVoid HandleRequestCreateGuild(RequestHandlerData requestHandler, RequestCreateGuildMessage request, RequestProceedResultDelegate<ResponseCreateGuildMessage> result)
         {
 #if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
-            if (!GameInstance.ServerUserHandlers.TryGetPlayerCharacter(requestHandler.ConnectionId, out IPlayerCharacterData playerCharacter))
+            if (!GameInstance.ServerUserHandlers.TryGetPlayerCharacter(requestHandler.ConnectionId, out BasePlayerCharacterEntity playerCharacter))
             {
                 result.InvokeError(new ResponseCreateGuildMessage()
                 {
@@ -207,42 +208,87 @@ namespace MultiplayerARPG.MMO
                 });
                 return;
             }
+            // One at a time, or a character could pay for several guilds and only be in one of them
+            if (playerCharacter.IsUpdatingItems)
+            {
+                result.InvokeError(new ResponseCreateGuildMessage()
+                {
+                    message = UITextKeys.UI_ERROR_SERVICE_NOT_AVAILABLE,
+                });
+                return;
+            }
+            playerCharacter.IsUpdatingItems = true;
+            UITextKeys message;
+            try
+            {
+                message = await CreateGuild(playerCharacter, guildName, requestHandler.ConnectionId);
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogException(ex);
+                message = UITextKeys.UI_ERROR_INTERNAL_SERVER_ERROR;
+            }
+            finally
+            {
+                playerCharacter.IsUpdatingItems = false;
+            }
+            if (message.IsError())
+            {
+                result.InvokeError(new ResponseCreateGuildMessage()
+                {
+                    message = message,
+                });
+                return;
+            }
+            result.InvokeSuccess(new ResponseCreateGuildMessage());
+#endif
+        }
+
+#if (UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE
+        private async UniTask<UITextKeys> CreateGuild(BasePlayerCharacterEntity playerCharacter, string guildName, long connectionId)
+        {
             DatabaseApiResult<FindGuildNameResp> findGuildNameResp = await DatabaseClient.FindGuildNameAsync(new FindGuildNameReq()
             {
                 GuildName = guildName,
             });
             if (!findGuildNameResp.IsSuccess)
-            {
-                result.InvokeError(new ResponseCreateGuildMessage()
-                {
-                    message = UITextKeys.UI_ERROR_INTERNAL_SERVER_ERROR,
-                });
-                return;
-            }
+                return UITextKeys.UI_ERROR_INTERNAL_SERVER_ERROR;
             if (findGuildNameResp.Response.FoundAmount > 0)
+                return UITextKeys.UI_ERROR_GUILD_NAME_EXISTED;
+            // The player may have left while the database was asked
+            if (!GameInstance.ServerUserHandlers.TryGetPlayerCharacter(connectionId, out BasePlayerCharacterEntity currentCharacter) || currentCharacter != playerCharacter)
+                return UITextKeys.UI_ERROR_NOT_LOGGED_IN;
+            // The character may have spent something or joined a guild meanwhile
+            ValidateGuildRequestResult validateResult = playerCharacter.CanCreateGuild(guildName);
+            if (!validateResult.IsSuccess)
+                return validateResult.GameMessage;
+            // The guild must be paid before it is created, only the database knows if the user still has the cash
+            SocialSystemSetting setting = GameInstance.Singleton.SocialSystemSetting;
+            List<CharacterItem> decreasedItems = new List<CharacterItem>();
+            if (!await setting.DecreaseCreateGuildResource(playerCharacter, decreasedItems))
+                return UITextKeys.UI_ERROR_NOT_ENOUGH_CURRENCY_AMOUNTS;
+            GuildData guild = null;
+            try
             {
-                result.InvokeError(new ResponseCreateGuildMessage()
+                DatabaseApiResult<GuildResp> createGuildResp = await DatabaseClient.CreateGuildAsync(new CreateGuildReq()
                 {
-                    message = UITextKeys.UI_ERROR_GUILD_NAME_EXISTED,
+                    LeaderCharacterId = playerCharacter.Id,
+                    GuildName = guildName,
                 });
-                return;
+                if (createGuildResp.IsSuccess)
+                    guild = createGuildResp.Response.GuildData;
             }
-            DatabaseApiResult<GuildResp> createGuildResp = await DatabaseClient.CreateGuildAsync(new CreateGuildReq()
+            catch (System.Exception ex)
             {
-                LeaderCharacterId = playerCharacter.Id,
-                GuildName = guildName,
-            });
-            if (!createGuildResp.IsSuccess)
+                // Falls through to the refund below
+                Debug.LogException(ex);
+            }
+            if (guild == null || guild.id <= 0)
             {
-                result.InvokeError(new ResponseCreateGuildMessage()
-                {
-                    message = UITextKeys.UI_ERROR_INTERNAL_SERVER_ERROR,
-                });
-                return;
+                await setting.ReturnCreateGuildResource(playerCharacter, decreasedItems);
+                return UITextKeys.UI_ERROR_INTERNAL_SERVER_ERROR;
             }
             // Update cache
-            GuildData guild = createGuildResp.Response.GuildData;
-            GameInstance.Singleton.SocialSystemSetting.DecreaseCreateGuildResource(playerCharacter);
             GameInstance.ServerGuildHandlers.SetGuild(guild.id, guild);
             playerCharacter.GuildId = guild.id;
             playerCharacter.GuildRole = guild.GetMemberRole(playerCharacter.Id);
@@ -252,16 +298,16 @@ namespace MultiplayerARPG.MMO
                 ClusterClient.SendCreateGuild(MMOMessageTypes.UpdateGuild, guild.id, guildName, playerCharacter.Id);
                 ClusterClient.SendAddSocialMember(MMOMessageTypes.UpdateGuildMember, guild.id, SocialCharacterData.Create(playerCharacter));
             }
-            GameInstance.ServerGameMessageHandlers.SendSetGuildData(requestHandler.ConnectionId, guild);
-            GameInstance.ServerGameMessageHandlers.SendAddGuildMembersToOne(requestHandler.ConnectionId, guild);
+            GameInstance.ServerGameMessageHandlers.SendSetGuildData(connectionId, guild);
+            GameInstance.ServerGameMessageHandlers.SendAddGuildMembersToOne(connectionId, guild);
             await DatabaseClient.UpdateGuildMemberCountAsync(new UpdateGuildMemberCountReq()
             {
                 GuildId = guild.id,
                 MaxGuildMember = guild.MaxMember(),
             });
-            result.InvokeSuccess(new ResponseCreateGuildMessage());
-#endif
+            return UITextKeys.NONE;
         }
+#endif
 
         public async UniTaskVoid HandleRequestChangeGuildLeader(RequestHandlerData requestHandler, RequestChangeGuildLeaderMessage request, RequestProceedResultDelegate<ResponseChangeGuildLeaderMessage> result)
         {

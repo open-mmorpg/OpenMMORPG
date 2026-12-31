@@ -89,9 +89,18 @@ namespace MultiplayerARPG.MMO
         [HttpPost($"/{DatabaseApiPath.ChangeCash}")]
         public async UniTask<IActionResult> ChangeCash(ChangeCashReq request)
         {
+            int changedCash = await Database.ChangeCash(request.UserId, request.ChangeAmount);
+            if (request.ChangeAmount < 0 && changedCash < 0)
+            {
+                // An error, not a success with -1 as for gold: callers from before cash could be refused only check for errors, and would give what wasn't paid for
+                return StatusCode(400, new CashResp()
+                {
+                    Cash = -1,
+                });
+            }
             return Ok(new CashResp()
             {
-                Cash = await Database.ChangeCash(request.UserId, request.ChangeAmount),
+                Cash = changedCash,
             });
         }
 
