@@ -63,8 +63,8 @@ namespace MultiplayerARPG.MMO
                 return;
             }
             playerCharacter.Gold -= requiredGold;
-            // Update gold
-            DatabaseApiResult<GuildGoldResp> changeGoldResp = default;
+            // Update gold (an error until the database answers, the default result counts as a success)
+            DatabaseApiResult<GuildGoldResp> changeGoldResp = new DatabaseApiResult<GuildGoldResp>() { IsError = true };
             try
             {
                 changeGoldResp = await DatabaseClient.ChangeGuildGoldAsync(new ChangeGuildGoldReq()
@@ -144,8 +144,8 @@ namespace MultiplayerARPG.MMO
                 return;
             }
             playerCharacter.Gold -= requiredGold;
-            // Update gold
-            DatabaseApiResult<GoldResp> changeGoldResp = default;
+            // Update gold (an error until the database answers, the default result counts as a success)
+            DatabaseApiResult<GoldResp> changeGoldResp = new DatabaseApiResult<GoldResp>() { IsError = true };
             try
             {
                 changeGoldResp = await DatabaseClient.ChangeGoldAsync(new ChangeGoldReq()
