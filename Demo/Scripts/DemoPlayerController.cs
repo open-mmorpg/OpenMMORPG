@@ -66,7 +66,7 @@ namespace MultiplayerARPG.Demo
 
         private DemoWeaponSheathing _sheathing;
 
-        /// <summary>A skill pressed while the weapon was still being drawn: see <see cref="HoldForDraw"/>.</summary>
+        /// <summary>A skill or skill item pressed while the weapon was still being drawn: see <see cref="HoldForDraw"/>.</summary>
         private struct HeldHotkey
         {
             public HotkeyType Type;
@@ -76,6 +76,9 @@ namespace MultiplayerARPG.Demo
         }
 
         private HeldHotkey? _heldHotkey;
+
+        /// <summary>The Attack key was pressed before the weapon was in the hand: see <see cref="HoldSwingForDraw"/>.</summary>
+        private bool _heldSwing;
 
         /// <summary>
         /// Drops a target that has been destroyed, before the base controller can dereference it.
@@ -362,8 +365,14 @@ namespace MultiplayerARPG.Demo
                 ToggleAutoAttack();
                 return true;
             }
-            if (type == HotkeyType.Skill && HoldForDraw(type, relateId, aimPosition))
-                return true;
+            if (type == HotkeyType.Skill || IsSkillItem(type, relateId))
+            {
+                // Both hands are on the rungs. Queued, it would only be refused later, at the end of a chase.
+                if (IsClimbing)
+                    return false;
+                if (HoldForDraw(type, relateId, aimPosition))
+                    return true;
+            }
             bool used = base.UseHotkey(type, relateId, aimPosition);
             if (_queueUsingSkill.skill != null)
             {
@@ -377,6 +386,20 @@ namespace MultiplayerARPG.Demo
         {
             return GameInstance.Skills.TryGetValue(BaseGameData.MakeDataId(relateId), out BaseSkill skill)
                 && skill is DemoAutoAttackSkill;
+        }
+
+        /// <summary>
+        /// True for an item in the bag that casts a skill, such as a scroll: the kit refuses it on a
+        /// sheathed character as it does the skill itself. Only equipment is on the hotbar by anything
+        /// but its data id, so nothing else has to be looked up.
+        /// </summary>
+        private bool IsSkillItem(HotkeyType type, string relateId)
+        {
+            if (type != HotkeyType.Item)
+                return false;
+            int dataId = BaseGameData.MakeDataId(relateId);
+            return GameInstance.Items.TryGetValue(dataId, out BaseItem item) && item.IsSkill()
+                && PlayingCharacterEntity.IndexOfNonEquipItem(dataId) >= 0;
         }
 
         /// <summary>
@@ -607,6 +630,7 @@ namespace MultiplayerARPG.Demo
             FinishTurnOnTheLevel();
             ResumeAfterSkill();
             ReleaseHeldHotkey();
+            ReleaseHeldSwing();
             DrawForChase();
             NoteCombat();
 
@@ -1256,6 +1280,7 @@ namespace MultiplayerARPG.Demo
             StopAutoAttack();
             ClearQueueUsingSkill();
             _heldHotkey = null;
+            _heldSwing = false;
         }
 
         /// <summary>
@@ -1264,15 +1289,15 @@ namespace MultiplayerARPG.Demo
         /// The swing itself is held until the weapon is out by the sheathing component (an
         /// attack that is refused is simply asked for again next frame by the chase). A Z press
         /// still waiting to put the weapons away is dropped: the player has asked for a fight since.
+        /// True if a weapon is on its way to the hand, so what was asked for has to wait for it.
         /// </summary>
-        private void DrawIfSheathed()
+        private bool DrawIfSheathed()
         {
             DemoWeaponSheathing sheathing = Sheathing;
             if (sheathing == null)
-                return;
+                return false;
             sheathing.ForgetRequest();
-            if (sheathing.IsSheathed)
-                sheathing.Draw();
+            return sheathing.IsSheathed ? sheathing.Draw() : sheathing.IsDrawing;
         }
 
         /// <summary>
@@ -1319,12 +1344,50 @@ namespace MultiplayerARPG.Demo
             if (PlayingCharacterEntity == null || PlayingCharacterEntity.IsDead() || GenericUtils.IsFocusInputField())
                 return;
             if (InputManager.GetButtonDown("Attack"))
-                DrawIfSheathed();
+                HoldSwingForDraw();
+        }
+
+        /// <summary>
+        /// Draws for the Attack key and keeps the swing for when the weapon is in the hand.
+        ///
+        /// The kit asks for a swing only while the key is down. With an enemy in reach that is
+        /// enough, because the press also starts a chase and the chase goes on asking. With nobody
+        /// near there is no chase, so a key tapped and let go during the draw took the weapon out
+        /// and never swung it. A skill already held back for the same draw comes first.
+        /// </summary>
+        private void HoldSwingForDraw()
+        {
+            _heldSwing = DrawIfSheathed() && !_heldHotkey.HasValue;
+        }
+
+        /// <summary>
+        /// Makes the held swing once the weapon is in the hand. Dropped if something else has the
+        /// character by then: a chase or a skill, which strike by themselves, a dialog, or the swing
+        /// the kit made for a key that is still down. A request the kit turns down is repeated for
+        /// a moment, as it accepts only one action in every `globalActionDelay`.
+        /// </summary>
+        private void ReleaseHeldSwing()
+        {
+            if (!_heldSwing)
+                return;
+            DemoWeaponSheathing sheathing = Sheathing;
+            if (sheathing == null || sheathing.IsSheathed || PlayingCharacterEntity.IsDead() || IsAutoAttacking ||
+                _queueUsingSkill.skill != null || PlayingCharacterEntity.IsPlayingAttackOrUseSkillAnimation() || IsControllerBlocked())
+            {
+                _heldSwing = false;
+                return;
+            }
+            if (sheathing.IsDrawing)
+                return;
+            bool lastTry = Time.unscaledTime > sheathing.ReadyAt + CurrentGameInstance.globalActionDelay;
+            if (RequestAttack() || lastTry)
+                _heldSwing = false;
         }
 
         /// <summary>
         /// A skill pressed on a sheathed character draws the weapon first and goes off when it
-        /// is in the hand: true if this took the press and will use it later.
+        /// is in the hand: true if this took the press and will use it later. An item that casts a
+        /// skill is the same to the kit, and is held the same way.
         ///
         /// **Skills cannot simply be refused until then** the way a swing can. The kit clears its
         /// skill queue on the very request it refuses (`RequestUsePendingSkill` calls
@@ -1335,25 +1398,15 @@ namespace MultiplayerARPG.Demo
         /// </summary>
         private bool HoldForDraw(HotkeyType type, string relateId, AimPosition aimPosition)
         {
-            DemoWeaponSheathing sheathing = Sheathing;
-            if (sheathing == null)
+            // Nothing to draw, or nothing to wait for: let the kit give its own answer to the skill.
+            if (!DrawIfSheathed())
                 return false;
-            sheathing.ForgetRequest();
-            if (sheathing.IsSheathed)
-            {
-                // Nothing to draw: let the kit give its own answer to the skill.
-                if (!sheathing.Draw())
-                    return false;
-            }
-            else if (!sheathing.IsDrawing)
-            {
-                return false;
-            }
-            _heldHotkey = new HeldHotkey { Type = type, RelateId = relateId, Aim = aimPosition, At = sheathing.ReadyAt };
+            _heldSwing = false;
+            _heldHotkey = new HeldHotkey { Type = type, RelateId = relateId, Aim = aimPosition, At = Sheathing.ReadyAt };
             return true;
         }
 
-        /// <summary>Plays a held skill press once the weapon is in the hand; drops it if the character cannot use it any more.</summary>
+        /// <summary>Plays a held skill or skill item press once the weapon is in the hand; drops it if the character cannot use it any more.</summary>
         private void ReleaseHeldHotkey()
         {
             if (!_heldHotkey.HasValue)

@@ -35,6 +35,9 @@ What changed in each release of Open MMORPG, newest first. To update, use
 - **Fixed: a bank deposit could lose the player's gold.** When the request to the database broke
   with an exception, the map server treated the deposit as done: the gold was gone and the bank
   showed 0. The player now gets the gold and the fee back, for the player and the guild bank.
+- **Demo: what you ask for while the weapons are away is no longer lost.** A skill item, such as the
+  scroll of mending, draws the weapon and is then used, and a tap of the Attack key with no enemy
+  near draws and swings once. On a ladder the weapons stay away, so the character can't attack there.
 
 For custom code:
 

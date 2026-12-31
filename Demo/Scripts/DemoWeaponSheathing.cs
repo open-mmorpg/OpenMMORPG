@@ -326,6 +326,12 @@ namespace MultiplayerARPG
             return !weapons.IsEmptyRightHandSlot() || !weapons.IsEmptyLeftHandSlot();
         }
 
+        /// <summary>True on a ladder, where both hands are on the rungs: nothing is drawn or put away until the climb is over.</summary>
+        private bool IsClimbing
+        {
+            get { return _entity.LadderComponent != null && _entity.LadderComponent.ClimbingLadder != null; }
+        }
+
         /// <summary>
         /// Whether the player can toggle right now: alive, in control, not mid-swing and not
         /// halfway through the last draw or sheathe. Mounted, climbing or sitting characters
@@ -339,7 +345,7 @@ namespace MultiplayerARPG
                 return false;
             if (_entity.PassengingVehicleEntity != null)
                 return false;
-            if (_entity.LadderComponent != null && _entity.LadderComponent.ClimbingLadder != null)
+            if (IsClimbing)
                 return false;
             if (_entity.IsAttacking || _entity.IsUsingSkill || _entity.IsPlayingAttackOrUseSkillAnimation())
                 return false;
@@ -368,7 +374,7 @@ namespace MultiplayerARPG
                 return false;
             if (_entity.PassengingVehicleEntity != null)
                 return false;
-            if (_entity.LadderComponent != null && _entity.LadderComponent.ClimbingLadder != null)
+            if (IsClimbing)
                 return false;
             _wantSheathed = !_entity.IsWeaponsSheathed;
             _wantUntil = Time.unscaledTime + ToggleWaitSeconds;
@@ -386,11 +392,12 @@ namespace MultiplayerARPG
 
         /// <summary>
         /// Takes the weapons out, if they are away. True if a draw began. The swing can start
-        /// at <see cref="ReadyAt"/>.
+        /// at <see cref="ReadyAt"/>. Refused on a ladder, which also keeps the character from
+        /// attacking there: the climb sheathes it, and a sheathed character cannot.
         /// </summary>
         public bool Draw()
         {
-            if (_entity == null || !_entity.IsOwnerClient || !_entity.IsWeaponsSheathed || _entity.IsDead())
+            if (_entity == null || !_entity.IsOwnerClient || !_entity.IsWeaponsSheathed || _entity.IsDead() || IsClimbing)
                 return false;
             // Nothing equipped: there is nothing to see being drawn, so just clear the flag
             // rather than leave a character that refuses to fight over an empty slot.
