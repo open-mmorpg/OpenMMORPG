@@ -23,6 +23,9 @@ What changed in each release of Open MMORPG, newest first. To update, use
   product such as UMA, or a scripting define. It keeps working while the project has compile
   errors, and downloads an addon before removing the installed version, so a failed download
   changes nothing.
+- **Demo: what you ask for while the weapons are away is no longer lost.** A skill item, such as the
+  scroll of mending, draws the weapon and is then used, and a tap of the Attack key with no enemy
+  near draws and swings once. On a ladder the weapons stay away, so the character can't attack there.
 
 For addon authors:
 
