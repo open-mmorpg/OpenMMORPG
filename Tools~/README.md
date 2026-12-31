@@ -89,6 +89,26 @@ python "Tools~/pipeline_packs.py" build --repo . --hdrp "<HDRP project>/Assets/O
 python "Tools~/pipeline_packs.py" check --repo .
 ```
 
+## Blank project
+
+`Tools > Open MMORPG > Create Blank Project` unpacks `Tools/Install/OpenMMORPG_BlankProject.zip`
+into a new folder. That archive is made from `BlankProject/`, which holds the game as Unity saved
+it, with `BLANKNAME` and `BLANKTITLE` where its name goes. To change it:
+
+1. Copy `Tools~/BlankProject` to `Assets/BlankProject` in a project that has the kit and renders
+   with URP, metas included.
+2. Change it in the editor. Use nothing from `Demo`, and leave the two names as they are.
+3. Copy it back over `Tools~/BlankProject`, delete the copy in `Assets`, and pack it:
+
+```sh
+python "Tools~/blank_project.py" build
+python "Tools~/blank_project.py" check
+```
+
+`check` fails when the archive and the folder differ, or when something refers to an asset that is
+in neither the game nor the kit. Assets of Unity's own packages are listed in the script, so add
+the ones you start to use. `BlankProjectTests` makes a game from the archive in Unity and checks it.
+
 ## Checks
 
 [Checks](../.github/workflows/checks.yml) runs on every push and pull request, needs no
@@ -98,6 +118,7 @@ Unity install, and finishes in seconds. Run the same checks locally before pushi
 ```sh
 python "Tools~/check_repo.py" .
 python "Tools~/pipeline_packs.py" check --repo .
+python "Tools~/blank_project.py" check --repo .
 mkdir -p "Tools~/build"
 python "Tools~/build_unitypackage.py" kit . Assets/OpenMMORPG "Tools~/build/OpenMMORPG.unitypackage" --deps "Tools~/dependencies.json"
 python "Tools~/check_package.py" "Tools~/build/OpenMMORPG.unitypackage"
@@ -118,7 +139,7 @@ prefab, and one more per material variation (skin) the kit uses, e.g.
 build tooling (`Tools~`, the root `Makefile`) or CI config inside, no licence file (the Asset Store EULA covers the package, so
 the builder leaves every `LICENSE` out; the repository keeps them, and `Third-Party Notices.txt`
 reproduces the bundled components' licences), the notices, project settings archive and
-settings menu item all present, the render pipeline installer with its manifest and both
+settings menu item all present, the blank project with its menu item, the render pipeline installer with its manifest and both
 pipelines' archives, and URP among the embedded dependencies (the kit's own files are the URP
 version, so it needs URP to compile before the installer has run), and a kit manifest
 that lists every entry with the hashes recomputed from the archive. The release

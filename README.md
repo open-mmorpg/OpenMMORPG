@@ -73,7 +73,44 @@ Run Tools → Open MMORPG → Install → **Import Project Settings**. It lists 
 
 The kit's demo content ships as URP. If the project renders with URP there is nothing to do. If it renders with HDRP, a **Render Pipeline Content** window opens by itself after the import; press **Install HDRP content**. It replaces the demo's pipeline-specific files (shaders, materials, scenes, prefabs with lights or cameras, and a few scripts) with their HDRP versions and removes the URP-only ones, after copying any of those files you had edited to `OpenMMORPG_PipelineBackups` beside `Assets`. Afterwards it lists the URP packages the import added, which HDRP does not need, each with an **Open Package Manager** button; remove them there if you want to (the kit never adds or removes packages itself). Tools → Open MMORPG → Install → **Render Pipeline Content** brings the window back, to check what is installed or to switch pipelines later. If your project does not use the demo, press **Don't ask again** and the window stops opening by itself in that project; **Not now**, or closing it, only puts it off until Unity next starts.
 
+4. **Start your game**
+
+To start from nothing instead of the demo, run Tools → Open MMORPG → **Create Blank Project** (see **Starting from a blank project** below).
+
 After installation, browse available addons via the Addon Manager window (Tools → Open MMORPG → Develop → **Addon Manager**). Have fun building!
+
+## Starting from a blank project
+
+Tools → Open MMORPG → **Create Blank Project** makes the least a new game needs in a folder of its own, `Assets/MyGame`, and opens its first scene. Press Play, create a character, and walk around. The same game also runs as an MMO, from a second start scene.
+
+It renders with whatever the project uses: URP, HDRP (with a sun, sky and exposure in physical units) or the Built-in Render Pipeline.
+
+You get:
+
+- An empty map: flat ground, a light and a start point.
+- One plain placeholder character that walks, jumps, dies when it falls off the map, and respawns.
+- Two start scenes. `MyGameInit` has a title screen with **Single Player** and **LAN Game**. `MyGameInitMMO` has a server list, and screens to log in and register. Both have screens to pick and create a character, and share the map.
+- Name, level and health on screen, a bag, a menu and settings.
+- The data these need, in `MyGame/Data`: a game database, a class, a map, and the gameplay and network settings.
+- The MMO servers, set up to run on your own machine with an SQLite database, `MyGame.sqlite3` in the project folder.
+
+There are no monsters, items, skills, NPCs or scenery, and it is 3D. It uses nothing from `Demo`, so you can delete that folder. Running the menu item again makes a second game, `MyGame2`, and never writes to a folder that is already there.
+
+### Playing it as an MMO
+
+1. Open `MyGame/Scenes/MyGameInitMMO` and press Play. Each map runs in a program of its own, a build of the project, so the first time you are offered to build it. The same command is Tools → Open MMORPG → Build → **Build Map Server**. It needs **Windows Dedicated Server Build Support** (Unity Hub → Installs → Add modules) and only works in the Windows editor.
+2. Press **Play** on the title screen, connect to **Local Server**, register an account, log in, and create a character. In the editor the login, central, database and map spawn servers start with the game.
+
+Build the map server again whenever you change a map, a character or other game data, because a client that disagrees with an old server is turned away. It holds every scene in the scene list except the demo's, so add your new maps to the list, and to **Spawning Maps** on the `MapSpawnNetworkManager` in `Prefabs/Managers/MMOServerInstance`. To play with others, build a client that starts with `MyGameInitMMO`. Before you put servers online, read **Deploying servers** below.
+
+### Building on it
+
+- **Look.** Replace the model inside `Prefabs/Characters/Player` and its clips in `Art/Animations`. The game's name is a text on the title screen in `UI/CanvasHome`, and on the first five screens in `UI/CanvasHomeMMO`.
+- **Items, monsters, classes and maps.** Create them with Assets → Create, then add them to `Data/GameDatabase`. The game only knows what is listed there.
+- **Ground.** Monsters and click-to-move find their way on a baked NavMesh. After changing the map, select **Navigation** in `MyGameMap` and press **Bake**.
+- **Builds.** The game's scenes are added to the end of the scene list. Put `MyGameInit` first before you build, or `MyGameInitMMO` for an MMO client, because a build starts with the first scene in the list.
+
+The console shows up to two warnings when you enter the map, and both are harmless here. One says that there is no minimap camera. The other asks for `AOIMapBounds`, but the map already has one; the kit logs this for every map. If everything turns pink after you delete `Demo`, the project was rendering with the demo's URP asset: choose your own under Project Settings → Graphics → Default Render Pipeline.
 
 ## Running the demo
 

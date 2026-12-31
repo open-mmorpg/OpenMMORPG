@@ -86,6 +86,7 @@ def run_checks(tag):
     steps = [
         ["check_repo.py", KIT],
         ["pipeline_packs.py", "check", "--repo", KIT, "--strict"],
+        ["blank_project.py", "check", "--repo", KIT],
         ["build_unitypackage.py", "kit", KIT, "Assets/OpenMMORPG", package,
          "--deps", os.path.join(TOOLS, "dependencies.json"),
          "--version", tag, "--manifest-out", os.path.join(BUILD, "kit-manifest.json")],

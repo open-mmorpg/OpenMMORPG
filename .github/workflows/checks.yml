@@ -42,6 +42,11 @@ jobs:
       - name: Pipeline packs
         run: python "Tools~/pipeline_packs.py" check --repo .
 
+      # The archive Create Blank Project unpacks must hold what Tools~/BlankProject does, and use nothing
+      # that is no longer in the kit, or that is in the demo.
+      - name: Blank project
+        run: python "Tools~/blank_project.py" check --repo .
+
       - name: Build the package
         run: |
           python "Tools~/build_unitypackage.py" kit . Assets/OpenMMORPG OpenMMORPG.unitypackage --deps "Tools~/dependencies.json"
