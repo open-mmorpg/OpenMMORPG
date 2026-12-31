@@ -3,7 +3,11 @@
 What changed in each release of Open MMORPG, newest first. To update, use
 **Tools > Open MMORPG > Update > Check for Updates**, or import the new package over your project.
 
-## Unreleased
+## 1.9.0 (2026-12-31)
+
+No message between servers and clients changed. Rebuild your servers for the guild, cash and bank
+fixes, with the .NET hosts if you run them, and your clients for the controller fixes. The project
+settings and the HDRP content are unchanged.
 
 - **Start from a blank project.** **Tools > Open MMORPG > Create Blank Project** makes the least a
   new game needs in a folder of its own, `Assets/MyGame`: an empty map, one placeholder character, a
@@ -41,6 +45,20 @@ What changed in each release of Open MMORPG, newest first. To update, use
 - **Fixed: a bank deposit could lose the player's gold.** When the request to the database broke
   with an exception, the map server treated the deposit as done: the gold was gone and the bank
   showed 0. The player now gets the gold and the fee back, for the player and the guild bank.
+- **The default and shooter controllers draw sheathed weapons before a fight.** Characters refuse
+  attacks, skills and skill items while their weapons are sheathed, and only the demo's own
+  controller took them out, so nobody could fight in the demo with `PlayerCharacterController` or
+  `ShooterPlayerCharacterController`. Both now draw first, then attack or cast when the weapon is in
+  the hand. Nothing is drawn on a ladder, under water with `SheathWhileUnderWater`, or in a seat
+  that allows neither attacks nor skills.
+- **The shooter controller's mouse buttons work with the Input System only.** It reads "Fire1" and
+  "Fire2", which only the legacy Input Manager has. "Fire1", "Fire2" and "Fire3" are now read from
+  the left, right and middle mouse buttons when no input action, legacy button or key setting has
+  that name.
+- **Fixed: a short charge with the shooter controller lost the shot.** A charge released sooner
+  than `globalActionDelay` never ended. It is now held for at least that long.
+- **Fixed: the project didn't compile with Android, iOS or WebGL as the build target.** One of the
+  kit's tests used server code, which those targets leave out.
 - **Demo: what you ask for while the weapons are away is no longer lost.** A skill item, such as the
   scroll of mending, draws the weapon and is then used, and a tap of the Attack key with no enemy
   near draws and swings once. On a ladder the weapons stay away, so the character can't attack there.
@@ -57,6 +75,9 @@ For custom code:
   tell whether the amount was changed.
 - `IDatabaseClient.ChangeCashAsync` returns an error, with -1 as the cash, when the account doesn't
   have the amount to take. A custom `IDatabase` should return -1 from `ChangeCash` in that case.
+- Controllers based on `PlayerCharacterController` or `ShooterPlayerCharacterController` now draw
+  sheathed weapons on their own. Override `PrepareWeapons()` if something else draws them, or
+  `CanPrepareWeapons()` to say when not to.
 
 For addon authors:
 
