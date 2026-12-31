@@ -218,6 +218,26 @@ namespace MultiplayerARPG
             playerCharacter.UserCash = playerCharacter.UserCash.Increase(cash);
         }
 
+        public virtual UniTask<bool> ChangeUserGoldAsync(string userId, int gold)
+        {
+            if (!TryGetPlayerCharacterByUserId(userId, out IPlayerCharacterData playerCharacter))
+                return UniTask.FromResult(false);
+            if (gold < 0 && (long)playerCharacter.UserGold + gold < 0)
+                return UniTask.FromResult(false);
+            playerCharacter.UserGold = playerCharacter.UserGold.Increase(gold);
+            return UniTask.FromResult(true);
+        }
+
+        public virtual UniTask<bool> ChangeUserCashAsync(string userId, int cash)
+        {
+            if (!TryGetPlayerCharacterByUserId(userId, out IPlayerCharacterData playerCharacter))
+                return UniTask.FromResult(false);
+            if (cash < 0 && (long)playerCharacter.UserCash + cash < 0)
+                return UniTask.FromResult(false);
+            playerCharacter.UserCash = playerCharacter.UserCash.Increase(cash);
+            return UniTask.FromResult(true);
+        }
+
         public virtual UniTask<UITextKeys> ValidateCharacterName(string characterName)
         {
             return new UniTask<UITextKeys>(UITextKeys.NONE);

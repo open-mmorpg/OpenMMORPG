@@ -269,14 +269,15 @@ namespace MultiplayerARPG.MMO
         {
             await PrepareUserCurrencies(userId);
             using var connection = await _dataSource.OpenConnectionAsync();
-            NpgsqlCommand cmd = new NpgsqlCommand("UPDATE user_currencies SET cash = cash + $1 WHERE id = $2 RETURNING cash", connection);
+            // Cash can always be added, also to an amount which an older version left below zero
+            NpgsqlCommand cmd = new NpgsqlCommand("UPDATE user_currencies SET cash = cash + $1 WHERE id = $2 AND ($1 >= 0 OR cash + $1 >= 0) RETURNING cash", connection);
             cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer });
             cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Varchar });
             await cmd.PrepareAsync();
             cmd.Parameters[0].Value = cash;
             cmd.Parameters[1].Value = userId;
             object result = await cmd.ExecuteScalarAsync();
-            return result == null ? 0 : (int)result;
+            return result == null ? -1 : (int)result;
         }
 
         public const string CACHE_KEY_CREATE_USER_LOGIN_USERS = "CREATE_USER_LOGIN_USERS";

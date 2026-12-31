@@ -88,6 +88,15 @@ namespace MultiplayerARPG.MMO
 #if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
             // Update data to database
             int changedCash = await Database.ChangeCash(request.Data.UserId, request.Data.ChangeAmount);
+            if (request.Data.ChangeAmount < 0 && changedCash < 0)
+            {
+                // An error, not a success with -1 as for gold: callers from before cash could be refused only check for errors, and would give what wasn't paid for
+                result.InvokeError(new CashResp()
+                {
+                    Cash = -1,
+                });
+                return;
+            }
             result.InvokeSuccess(new CashResp()
             {
                 Cash = changedCash,

@@ -82,6 +82,17 @@ namespace OpenMMORPG.Tests
         }
 
         [Test]
+        public void CashCanBeAddedToAnAccountWhichIsBelowZero()
+        {
+            // Versions before the limit let cash go below zero; such an account must still get what it bought
+            _db.Database.ExecuteNonQuery("UPDATE userlogin SET cash=-100");
+            Assert.That(TestAsync.Wait(_db.Database.ChangeCash(_userId, 30)), Is.EqualTo(-70));
+            Assert.That(TestAsync.Wait(_db.Database.ChangeCash(_userId, -1)), Is.EqualTo(-1), "rejected");
+            Assert.That(TestAsync.Wait(_db.Database.GetCash(_userId)), Is.EqualTo(-70));
+            Assert.That(TestAsync.Wait(_db.Database.ChangeCash(_userId, 100)), Is.EqualTo(30));
+        }
+
+        [Test]
         public void GoldAndCashChangeByTheAmountGivenOnThatAccountOnly()
         {
             string otherUserId = _db.CreateUser("other", "secret2");
@@ -91,6 +102,7 @@ namespace OpenMMORPG.Tests
             Assert.That(TestAsync.Wait(_db.Database.ChangeGold(_userId, -31)), Is.EqualTo(-1), "floor: rejected, not negative");
             Assert.That(TestAsync.Wait(_db.Database.ChangeCash(_userId, 7)), Is.EqualTo(7));
             Assert.That(TestAsync.Wait(_db.Database.ChangeCash(_userId, -2)), Is.EqualTo(5));
+            Assert.That(TestAsync.Wait(_db.Database.ChangeCash(_userId, -6)), Is.EqualTo(-1), "floor: rejected, not negative");
 
             Assert.That(TestAsync.Wait(_db.Database.GetGold(_userId)), Is.EqualTo(30));
             Assert.That(TestAsync.Wait(_db.Database.GetCash(_userId)), Is.EqualTo(5));

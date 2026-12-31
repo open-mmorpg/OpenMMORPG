@@ -37,6 +37,9 @@ namespace MultiplayerARPG.MMO
 #if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
 #nullable enable
         private SqliteConnection? _connection;
+        // The web API runs requests on many threads, which share the connection. The number of rows a statement changed is the connection's,
+        // so without this, `ChangeGold` and `ChangeCash` could answer with what another request's statement did
+        private readonly object _connectionLock = new object();
 #nullable restore
 
 #if ((NET || NETCOREAPP) && !UNITY_5_3_OR_NEWER) || ((UNITY_EDITOR || UNITY_SERVER || !EXCLUDE_SERVER_CODES) && UNITY_STANDALONE)
@@ -573,6 +576,7 @@ namespace MultiplayerARPG.MMO
         public int ExecuteNonQuery(SqliteTransaction transaction, string sql, params SqliteParameter[] args)
         {
             int numRows = 0;
+            lock (_connectionLock)
             using (SqliteCommand cmd = new SqliteCommand(sql, _connection))
             {
                 if (transaction != null)
@@ -601,6 +605,7 @@ namespace MultiplayerARPG.MMO
         public object ExecuteScalar(SqliteTransaction transaction, string sql, params SqliteParameter[] args)
         {
             object result = null;
+            lock (_connectionLock)
             using (SqliteCommand cmd = new SqliteCommand(sql, _connection))
             {
                 if (transaction != null)
@@ -628,6 +633,7 @@ namespace MultiplayerARPG.MMO
 
         public void ExecuteReader(SqliteTransaction transaction, Action<SqliteDataReader> onRead, string sql, params SqliteParameter[] args)
         {
+            lock (_connectionLock)
             using (SqliteCommand cmd = new SqliteCommand(sql, _connection))
             {
                 if (transaction != null)
@@ -732,9 +738,12 @@ namespace MultiplayerARPG.MMO
 
         public override UniTask<int> ChangeCash(string userId, int cash)
         {
-            ExecuteNonQuery("UPDATE userlogin SET cash = cash + @cash WHERE id=@id",
+            // Cash can always be added, also to an amount which an older version left below zero
+            int rows = ExecuteNonQuery("UPDATE userlogin SET cash = cash + @cash WHERE id=@id AND (@cash >= 0 OR cash + @cash >= 0)",
                 new SqliteParameter("@id", userId),
                 new SqliteParameter("@cash", cash));
+            if (rows <= 0)
+                return new UniTask<int>(-1);
             return GetCash(userId);
         }
 

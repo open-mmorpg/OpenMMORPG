@@ -98,6 +98,10 @@ Helpers:
   any other call returns an error result; `Calls`, `WasCalled` and `LastRequest<T>` show what the
   server asked. Pair it with a never-started `LoginNetworkManager` and call its handlers by
   reflection (see `Tests/Editor/Server/LoginNetworkManagerTests`).
+- `TestDelayedDatabaseClient.Install(Objects, server)` is a database client over a
+  `TestDatabaseServer` whose answers wait until `DeliverAll()` (or `DeliverNext()`), so a test can
+  send several requests that overlap, as they do on a real server. `Fail` and `Throw` name client
+  methods that answer with an error or throw.
 - `TestDatabaseServer.Create(Objects)` is a never-started `DatabaseNetworkManager` over a
   `TempSqliteDatabase` and a `LocalDatabaseCache`. `Request<TRequest, TResponse>("GetCharacter",
   req)` calls a request handler and returns its reply; `UseSaveScheduler(...)` installs a deferred

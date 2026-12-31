@@ -1,5 +1,6 @@
 ﻿using Cysharp.Threading.Tasks;
 using LiteNetLibManager;
+using System.Collections.Generic;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
@@ -116,7 +117,7 @@ namespace MultiplayerARPG
             return default;
         }
 
-        public UniTaskVoid HandleRequestCreateGuild(RequestHandlerData requestHandler, RequestCreateGuildMessage request, RequestProceedResultDelegate<ResponseCreateGuildMessage> result)
+        public async UniTaskVoid HandleRequestCreateGuild(RequestHandlerData requestHandler, RequestCreateGuildMessage request, RequestProceedResultDelegate<ResponseCreateGuildMessage> result)
         {
             if (!GameInstance.ServerUserHandlers.TryGetPlayerCharacter(requestHandler.ConnectionId, out IPlayerCharacterData playerCharacter))
             {
@@ -124,7 +125,7 @@ namespace MultiplayerARPG
                 {
                     message = UITextKeys.UI_ERROR_NOT_LOGGED_IN,
                 });
-                return default;
+                return;
             }
             ValidateGuildRequestResult validateResult = playerCharacter.CanCreateGuild(request.guildName);
             if (!validateResult.IsSuccess)
@@ -133,16 +134,22 @@ namespace MultiplayerARPG
                 {
                     message = validateResult.GameMessage,
                 });
-                return default;
+                return;
+            }
+            if (!await GameInstance.Singleton.SocialSystemSetting.DecreaseCreateGuildResource(playerCharacter, new List<CharacterItem>()))
+            {
+                result.InvokeError(new ResponseCreateGuildMessage()
+                {
+                    message = UITextKeys.UI_ERROR_NOT_ENOUGH_CURRENCY_AMOUNTS,
+                });
+                return;
             }
             GuildData guild = new GuildData(++Id, request.guildName, SocialCharacterData.Create(playerCharacter), GameInstance.Singleton.SocialSystemSetting.GuildMemberRoles);
-            GameInstance.Singleton.SocialSystemSetting.DecreaseCreateGuildResource(playerCharacter);
             GameInstance.ServerGuildHandlers.SetGuild(guild.id, guild);
             playerCharacter.GuildId = guild.id;
             playerCharacter.GuildRole = guild.GetMemberRole(playerCharacter.Id);
             GameInstance.ServerGameMessageHandlers.SendSetFullGuildData(requestHandler.ConnectionId, guild);
             result.InvokeSuccess(new ResponseCreateGuildMessage());
-            return default;
         }
 
         public UniTaskVoid HandleRequestChangeGuildLeader(RequestHandlerData requestHandler, RequestChangeGuildLeaderMessage request, RequestProceedResultDelegate<ResponseChangeGuildLeaderMessage> result)
