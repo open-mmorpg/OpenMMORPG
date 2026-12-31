@@ -658,6 +658,7 @@ namespace MultiplayerARPG
         protected ShooterControllerViewMode? _viewModeBeforeForcedToSwitch;
         protected bool _mustReleaseFireKey;
         protected bool _isCharging;
+        protected float _chargeStartedTime;
         protected float _lastActionTime;
 
         protected override void Awake()
@@ -1561,8 +1562,10 @@ namespace MultiplayerARPG
                 _tempPressAttackRight = false;
                 _tempPressAttackLeft = false;
                 bool isButtonReleased;
+                // Character refuses to do another action right after it started charging, so keep charging until it can attack
+                bool isReadyToRelease = !_isCharging || Time.unscaledTime - _chargeStartedTime >= CurrentGameInstance.globalActionDelay;
                 // If release fire key while charging, attack
-                isButtonReleased = isBlockController || GetPrimaryAttackButtonUp() || !GetPrimaryAttackButton();
+                isButtonReleased = isReadyToRelease && (isBlockController || GetPrimaryAttackButtonUp() || !GetPrimaryAttackButton());
                 if (!_isLeftHandAttacking && isButtonReleased)
                 {
                     _mustReleaseFireKey = false;
@@ -1573,7 +1576,7 @@ namespace MultiplayerARPG
                     _isCharging = false;
                 }
                 // If release fire key while charging, attack
-                isButtonReleased = isBlockController || GetSecondaryAttackButtonUp() || !GetSecondaryAttackButton();
+                isButtonReleased = isReadyToRelease && (isBlockController || GetSecondaryAttackButtonUp() || !GetSecondaryAttackButton());
                 if (_isLeftHandAttacking && isButtonReleased)
                 {
                     _mustReleaseFireKey = false;
@@ -1647,11 +1650,26 @@ namespace MultiplayerARPG
                 }
                 else if (_queueUsingSkill.skill != null)
                 {
+                    if (!await WaitForWeapons())
+                    {
+                        _updatingInputs = false;
+                        return;
+                    }
                     await Aimming();
                     UseSkill(_isLeftHandAttacking);
                 }
                 else if (_tempPressAttackRight || _tempPressAttackLeft)
                 {
+                    bool pressAttackRight = _tempPressAttackRight;
+                    bool pressAttackLeft = _tempPressAttackLeft;
+                    if (!await WaitForWeapons())
+                    {
+                        _updatingInputs = false;
+                        return;
+                    }
+                    // Fire key may be released while waiting, but it still has to attack
+                    _tempPressAttackRight = pressAttackRight;
+                    _tempPressAttackLeft = pressAttackLeft;
                     await Aimming();
                     if (!_isLeftHandAttacking)
                     {
@@ -1659,6 +1677,7 @@ namespace MultiplayerARPG
                         if (rightHandFireType == FireType.FireOnRelease)
                         {
                             _isCharging = true;
+                            _chargeStartedTime = Time.unscaledTime;
                             WeaponCharge(ref _isLeftHandAttacking);
                         }
                         else
@@ -1673,6 +1692,7 @@ namespace MultiplayerARPG
                         if (leftHandFireType == FireType.FireOnRelease)
                         {
                             _isCharging = true;
+                            _chargeStartedTime = Time.unscaledTime;
                             WeaponCharge(ref _isLeftHandAttacking);
                         }
                         else
@@ -1844,6 +1864,26 @@ namespace MultiplayerARPG
                 await UniTask.Yield();
             } while (!SetTargetLookDirectionWhileDoingAction());
             _lastAimmingTime = Time.unscaledTime;
+        }
+
+        /// <summary>
+        /// Take the weapons out if they are sheathed, and wait until they are in the hands
+        /// </summary>
+        /// <returns>Return false if it should not do an action anymore</returns>
+        protected virtual async UniTask<bool> WaitForWeapons()
+        {
+            while (!PrepareWeapons())
+            {
+                // Turn forwarding while waiting
+                _lastAimmingTime = Time.unscaledTime;
+                await UniTask.Yield();
+                if (this == null || PlayingCharacterEntity == null || PlayingCharacterEntity.IsDead())
+                    return false;
+                if (UISceneGameplay.IsBlockController() || UISceneGameplay.IsBlockActionController() ||
+                    ControllerBlockState.IsActive || ActionControllerBlockState.IsActive)
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>

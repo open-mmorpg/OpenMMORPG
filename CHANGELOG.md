@@ -32,6 +32,9 @@ What changed in each release of Open MMORPG, newest first. To update, use
   already did for gold. Adding cash always works, also for accounts that are below zero.
 - **Gold and cash changes through the database web API with SQLite are answered correctly.** Requests
   handled at the same moment could get each other's answer.
+- **Fixed: a bank deposit could lose the player's gold.** When the request to the database broke
+  with an exception, the map server treated the deposit as done: the gold was gone and the bank
+  showed 0. The player now gets the gold and the fee back, for the player and the guild bank.
 
 For custom code:
 

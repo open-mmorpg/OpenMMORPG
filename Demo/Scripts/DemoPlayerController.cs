@@ -1231,6 +1231,15 @@ namespace MultiplayerARPG.Demo
         }
 
         /// <summary>
+        /// The kit's controllers draw before a fight on their own. Here <see cref="DemoWeaponSheathing"/>
+        /// does it, and it knows about the Z key, so the kit's draw stays out of the way.
+        /// </summary>
+        protected override bool PrepareWeapons()
+        {
+            return true;
+        }
+
+        /// <summary>
         /// The Z key. Putting the weapons away also ends an auto-attack and drops a queued skill:
         /// a character that is sheathed cannot swing, and would otherwise run at its target with
         /// empty hands for as long as the chase lasted. A press mid-swing is kept and played when

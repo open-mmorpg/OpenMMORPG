@@ -25,6 +25,7 @@ namespace MultiplayerARPG
         protected bool _didActionOnTarget;
         protected bool _isBlockControllerLastFrame = false;
         protected bool _isWASDAttackInputLastFrame = false;
+        protected bool _isWASDAttackWaitingForWeapons = false;
         protected bool _isTouchingOnUILastFrame = false;
         protected int _mobileAxesControllingFrameCount = 0;
         protected Vector3 _moveDirection;
@@ -74,6 +75,7 @@ namespace MultiplayerARPG
             if (isFocusInputField || isBlockController || _isBlockControllerLastFrame || PlayingCharacterEntity.IsDead())
             {
                 _isBlockControllerLastFrame = isBlockController;
+                _isWASDAttackWaitingForWeapons = false;
                 PlayingCharacterEntity.KeyMovement(Vector3.zero, MovementState.None);
                 return;
             }
@@ -539,7 +541,7 @@ namespace MultiplayerARPG
             if (PlayingCharacterEntity.IsPlayingActionAnimation())
                 return;
 
-            if (!InputManager.GetButton("Attack"))
+            if (!InputManager.GetButton("Attack") && !_isWASDAttackWaitingForWeapons)
                 return;
 
             if (WaitToExitSitting())
@@ -548,6 +550,11 @@ namespace MultiplayerARPG
             _isWASDAttackInputLastFrame = true;
 
             _destination = null;
+
+            // Attack when the weapons are ready, even if the button is released before that
+            _isWASDAttackWaitingForWeapons = !PrepareWeapons();
+            if (_isWASDAttackWaitingForWeapons)
+                return;
 
             BaseCharacterEntity targetEntity;
             if (TryGetSelectedTargetAsAttackingEntity(out targetEntity))
@@ -614,6 +621,11 @@ namespace MultiplayerARPG
                 return;
 
             _destination = null;
+
+            // Keep the skill in the queue until the weapons are ready
+            if (!PrepareWeapons())
+                return;
+
             BaseSkill skill = _queueUsingSkill.skill;
             int skillLevel = _queueUsingSkill.level;
             BaseCharacterEntity targetEntity;
