@@ -23,9 +23,31 @@ What changed in each release of Open MMORPG, newest first. To update, use
   product such as UMA, or a scripting define. It keeps working while the project has compile
   errors, and downloads an addon before removing the installed version, so a failed download
   changes nothing.
+- **Guilds can't be bought with cash or gold the account doesn't have.** On an MMO server the price
+  was checked against what the map server remembered, and taken after the guild was created. Cash
+  could go below zero when another character of the account had spent it, or when several requests
+  were sent at once, and a character could pay for several guilds. The price is now taken first, in
+  the database for cash and account gold. It is given back if the guild can't be created.
+- **Cash can't go below zero.** The database refuses to take more cash than the account has, as it
+  already did for gold. Adding cash always works, also for accounts that are below zero.
+- **Gold and cash changes through the database web API with SQLite are answered correctly.** Requests
+  handled at the same moment could get each other's answer.
 - **Fixed: a bank deposit could lose the player's gold.** When the request to the database broke
   with an exception, the map server treated the deposit as done: the gold was gone and the bank
   showed 0. The player now gets the gold and the fee back, for the player and the guild bank.
+
+For custom code:
+
+- `BaseGameplayRule.DecreaseCurrenciesWhenCreateGuild` now returns `UniTask<bool>`: false when the
+  price can't be paid, with nothing taken. If you override it, change the return type, wait for
+  `ChangeUserCashAsync` instead of calling `ChangeUserCash`, and override
+  `ReturnCurrenciesWhenCreateGuildFailed` to give the same price back.
+- `SocialSystemSetting.DecreaseCreateGuildResource` returns `UniTask<bool>` too, and fills a list with
+  the items it took, for `ReturnCreateGuildResource`.
+- A custom `IServerUserHandlers` needs the new `ChangeUserGoldAsync` and `ChangeUserCashAsync`. They
+  tell whether the amount was changed.
+- `IDatabaseClient.ChangeCashAsync` returns an error, with -1 as the cash, when the account doesn't
+  have the amount to take. A custom `IDatabase` should return -1 from `ChangeCash` in that case.
 
 For addon authors:
 

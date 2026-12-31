@@ -501,9 +501,12 @@ namespace MultiplayerARPG.MMO
 
         public override async UniTask<int> ChangeCash(string userId, int cash)
         {
-            await ExecuteNonQuery("UPDATE userlogin SET cash = cash + @cash WHERE id=@id",
+            // Cash can always be added, also to an amount which an older version left below zero
+            int rows = await ExecuteNonQuery("UPDATE userlogin SET cash = cash + @cash WHERE id=@id AND (@cash >= 0 OR cash + @cash >= 0)",
                 new MySqlParameter("@id", userId),
                 new MySqlParameter("@cash", cash));
+            if (rows <= 0)
+                return -1;
             return await GetCash(userId);
         }
 
