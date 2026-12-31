@@ -3,11 +3,12 @@
 What changed in each release of Open MMORPG, newest first. To update, use
 **Tools > Open MMORPG > Update > Check for Updates**, or import the new package over your project.
 
-## 1.9.0 (2026-12-31)
+## 1.9.1 (2026-12-31)
 
-No message between servers and clients changed. Rebuild your servers for the guild, cash and bank
-fixes, with the .NET hosts if you run them, and your clients for the controller fixes. The project
-settings and the HDRP content are unchanged.
+Includes everything from 1.9.0, which has the same code without this changelog. The messages
+between servers and clients are the same as in 1.8.3. Rebuild your servers for the guild, cash and
+bank fixes, with the .NET hosts if you run them, and your clients for the controller fixes. The
+project settings and the HDRP content are unchanged.
 
 - **Start from a blank project.** **Tools > Open MMORPG > Create Blank Project** makes the least a
   new game needs in a folder of its own, `Assets/MyGame`: an empty map, one placeholder character, a
