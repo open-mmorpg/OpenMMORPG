@@ -10,16 +10,21 @@ using Unity.Scripting.LifecycleManagement;
 
 namespace OpenMMORPG.KitUpdater
 {
-    /// <summary>Where a target release comes from: its manifest, and each of its files by kit-relative path.</summary>
-    public interface IKitSource
+    /// <summary>One release's files, by kit-relative path.</summary>
+    public interface IKitFiles
+    {
+        /// <summary>A file's bytes (a <c>.meta</c> is <c>path + ".meta"</c>). Safe to call from several threads at once.</summary>
+        Task<byte[]> FetchAsync(string kitRelativePath, CancellationToken cancel);
+    }
+
+    /// <summary>Where a target release comes from: its manifest and its files.</summary>
+    public interface IKitSource : IKitFiles
     {
         /// <summary>For the window: "v1.1.6 from GitHub".</summary>
         string Description { get; }
         KitManifest Manifest { get; }
         /// <summary>The manifest as published, written into the kit once the update is applied.</summary>
         string ManifestText { get; }
-        /// <summary>A file's bytes (a <c>.meta</c> is <c>path + ".meta"</c>). Safe to call from several threads at once.</summary>
-        Task<byte[]> FetchAsync(string kitRelativePath, CancellationToken cancel);
         /// <summary>A page showing what changed since the installed tag, or null.</summary>
         string CompareUrl(string fromTag);
     }
@@ -96,15 +101,9 @@ namespace OpenMMORPG.KitUpdater
             Manifest = KitManifest.Parse(ManifestText);
         }
 
-        public async Task<byte[]> FetchAsync(string kitRelativePath, CancellationToken cancel)
+        public Task<byte[]> FetchAsync(string kitRelativePath, CancellationToken cancel)
         {
-            string path = string.Join("/", kitRelativePath.Split('/').Select(Uri.EscapeDataString));
-            using (HttpResponseMessage response = await Http.GetAsync("https://raw.githubusercontent.com/" + Repository + "/" + _tag + "/" + path, cancel).ConfigureAwait(false))
-            {
-                if (!response.IsSuccessStatusCode)
-                    throw new IOException(kitRelativePath + ": HTTP " + (int)response.StatusCode + " " + response.ReasonPhrase);
-                return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-            }
+            return FilesOf(_tag).FetchAsync(kitRelativePath, cancel);
         }
 
         public string CompareUrl(string fromTag)
@@ -112,8 +111,36 @@ namespace OpenMMORPG.KitUpdater
             return string.IsNullOrEmpty(fromTag) ? null : "https://github.com/" + Repository + "/compare/" + fromTag + "..." + _tag;
         }
 
+        /// <summary>The files of any release, or other tag, without its manifest: enough to look up the version an edit started from.</summary>
+        public static IKitFiles FilesOf(string tag)
+        {
+            return new Tree { tag = tag };
+        }
+
+        private class Tree : IKitFiles
+        {
+            public string tag;
+
+            public async Task<byte[]> FetchAsync(string kitRelativePath, CancellationToken cancel)
+            {
+                string path = string.Join("/", kitRelativePath.Split('/').Select(Uri.EscapeDataString));
+                using (HttpResponseMessage response = await Http.GetAsync("https://raw.githubusercontent.com/" + Repository + "/" + tag + "/" + path, cancel).ConfigureAwait(false))
+                {
+                    if (!response.IsSuccessStatusCode)
+                        throw new IOException(kitRelativePath + ": HTTP " + (int)response.StatusCode + " " + response.ReasonPhrase);
+                    return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                }
+            }
+        }
+
+        /// <summary>A public text file on the web, such as the addon catalogue.</summary>
+        internal static Task<string> GetTextAsync(string url)
+        {
+            return Http.GetStringAsync(url);
+        }
+
         /// <summary>Waits for a request off the main thread, so Unity's synchronization context cannot deadlock it.</summary>
-        private static T Run<T>(Func<Task<T>> request)
+        internal static T Run<T>(Func<Task<T>> request)
         {
             try
             {

@@ -104,8 +104,13 @@ namespace OpenMMORPG.KitUpdater.Tests
             KitAction action = Only();
             Assert.That(action.kind, Is.EqualTo(KitActionKind.EditedByYou));
             Assert.That(action.Applies || action.WritesContent, Is.False);
-            action.overwrite = true;
+            action.choice = KitEditChoice.Overwrite;
             Assert.That(action.Applies && action.WritesContent, Is.True);
+            action.choice = KitEditChoice.Merge;
+            Assert.That(action.Applies && action.WritesMerge, Is.True);
+            Assert.That(action.WritesContent, Is.False, "a merge is not downloaded");
+            Assert.That(action.origin.hash, Is.EqualTo("h-a"));
+            Assert.That(action.origin.tag, Is.EqualTo("v1.1.5"));
         }
 
         [Test]
@@ -113,6 +118,20 @@ namespace OpenMMORPG.KitUpdater.Tests
         {
             _project.files[Root + "/Core/A.cs"].hash = "mine";
             Assert.That(Plan().actions, Is.Empty);
+        }
+
+        [Test]
+        public void KeptByAnEarlierUpdate_StillHasThatUpdatesChangesToMerge()
+        {
+            _project.files[Root + "/Core/A.cs"].hash = "mine";
+            var recorded = new Dictionary<string, KitOrigin> { { "a", new KitOrigin { tag = "v1.1.0", path = "Core/Old.cs", hash = "h-old" } } };
+            var origins = new KitOrigins(_installed, recorded, new KitPastUpdate[0]);
+            KitAction action = KitUpdatePlan.Make(_installed, _target, Root, _project, null, origins).actions.Single();
+            Assert.That(action.kind, Is.EqualTo(KitActionKind.EditedByYou));
+            Assert.That(action.origin.tag, Is.EqualTo("v1.1.0"));
+
+            _project.files[Root + "/Core/A.cs"].hash = "h-a";
+            Assert.That(KitUpdatePlan.Make(_installed, _target, Root, _project, null, origins).actions, Is.Empty, "the record of a file that is no longer edited");
         }
 
         [Test]

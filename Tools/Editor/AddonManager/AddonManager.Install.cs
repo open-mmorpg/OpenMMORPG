@@ -55,34 +55,40 @@ namespace OpenMMORPG.AddonManager
 		/// Everything after the click works on <paramref name="pkg"/>, never on
 		/// selectedPackage, because the user can select other addons while it installs.
 		/// </remarks>
+		//not kept over a domain reload, which ends the download
+		[System.NonSerialized] private bool isDownloading;
 		private void InstallOrUpdatePackage(PackageInfo pkg)
 		{
-			AddonInstallState.SetPending(pkg);
-
-			//is addon already installed?
-			string[] guids = AssetDatabase.FindAssets(pkg.guid);
-			if (guids.Length > 0)
-				DeleteExistingAddonFolder(pkg);
-
+			isDownloading = true;
 			SetDetailMessage(pkg.guid, "Downloading addon...");
 			string tempPath = $"Temp/{pkg.name}.unitypackage";
 			var www = UnityWebRequest.Get(pkg.packageUrl);
 			www.SendWebRequest().completed += _ =>
 			{
-				if (www.result == UnityWebRequest.Result.Success)
+				isDownloading = false;
+				if (www.result == UnityWebRequest.Result.Success && !IsUnityPackage(www.downloadHandler.data))
+				{
+					Debug.LogError($"[AddonManager {Time.time}] {pkg.name} installation failed: {pkg.packageUrl} is not a unitypackage");
+					SetDetailMessage(pkg.guid, "Addon installation failed: the download is not a Unity package.");
+				}
+				else if (www.result == UnityWebRequest.Result.Success)
 				{
 					//download package
 					Directory.CreateDirectory(Path.GetDirectoryName(tempPath));
 					File.WriteAllBytes(tempPath, www.downloadHandler.data);
 
-					//import package
+					//the installed copy goes only now that there is something to replace it with
+					if (AssetDatabase.FindAssets(pkg.guid).Length > 0)
+						DeleteExistingAddonFolder(pkg);
+
+					//import package. Pending from here on, not while downloading: a domain reload then would
+					//finish the install on the copy that is still there, and call it the new version
+					AddonInstallState.SetPending(pkg);
 					SetDetailMessage(pkg.guid, "Importing addon...");
 					ImportDownloadedAddon(tempPath, pkg.guid);
 				}
 				else
 				{
-					//nothing was imported, so there is nothing to resume
-					AddonInstallState.Clear();
 					Debug.LogError($"[AddonManager {Time.time}] {pkg.name} installation failed from {pkg.packageUrl}: {www.error}");
 					SetDetailMessage(pkg.guid, $"Addon installation failed: {www.error}");
 				}
@@ -90,6 +96,11 @@ namespace OpenMMORPG.AddonManager
 				www.Dispose();
 			};
 		}
+
+		/// <summary>
+		/// A .unitypackage is a gzip archive. An error page or a git LFS pointer is not.
+		/// </summary>
+		private static bool IsUnityPackage(byte[] data) => data != null && data.Length > 2 && data[0] == 0x1f && data[1] == 0x8b;
 
 		/// <summary>
 		/// Imports a downloaded addon archive.

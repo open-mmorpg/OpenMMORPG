@@ -6,6 +6,7 @@
  * Installed addon functionality.
  */
 
+using OpenMMORPG.KitUpdater;
 using UnityEngine;
 using UnityEditor;
 using System.IO;
@@ -48,7 +49,21 @@ namespace OpenMMORPG.AddonManager
 				UpdatePackageStatus(package);
 			}
 
+			CheckRequirements();
 			InvalidateFilterCache();
+			Repaint();
+		}
+
+		/// <summary>
+		/// Works out which addons need something this project does not have.
+		/// </summary>
+		private void CheckRequirements()
+		{
+			if (packages.Count == 0) return;
+
+			KitAddonEnvironment project = KitAddonEnvironment.Current();
+			foreach (PackageInfo package in packages)
+				package.unmet = package.requires.Unmet(project);
 			Repaint();
 		}
 

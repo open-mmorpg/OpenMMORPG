@@ -14,6 +14,8 @@ using UnityEditor;
 using UnityEngine.Networking;
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using OpenMMORPG.KitUpdater;
 
 namespace OpenMMORPG.AddonManager
 {
@@ -519,10 +521,12 @@ namespace OpenMMORPG.AddonManager
 
 			EditorGUILayout.Space(10);
 
+			DrawUnmetRequirements(pkg);
+
 			// --- Actions ---
 			GUILayout.BeginHorizontal();
 			{
-				using (new EditorGUI.DisabledScope(AddonInstallState.HasPending))
+				using (new EditorGUI.DisabledScope(AddonInstallState.HasPending || isDownloading))
 				{
 					string buttonLabel = pkg.status switch
 					{
@@ -533,7 +537,9 @@ namespace OpenMMORPG.AddonManager
 
 					if (GUILayout.Button(buttonLabel, GUILayout.Width(110), GUILayout.Height(26)))
 					{
-						InstallOrUpdatePackage(pkg);
+						if (ConfirmRequirements(pkg))
+							InstallOrUpdatePackage(pkg);
+						GUIUtility.ExitGUI();
 					}
 
 					if (pkg.status != PackageStatus.NotInstalled)
@@ -615,6 +621,41 @@ namespace OpenMMORPG.AddonManager
 
 			EditorGUILayout.EndVertical();
 			EditorGUILayout.EndScrollView();
+		}
+
+		/// <summary>
+		/// Lists what the addon needs that the project does not have, with a way to get it.
+		/// </summary>
+		private void DrawUnmetRequirements(PackageInfo pkg)
+		{
+			if (pkg.unmet.Count == 0) return;
+
+			EditorGUILayout.HelpBox("This addon needs:\n" + string.Join("\n", pkg.unmet.Select(p => "  - " + p.message)), MessageType.Warning);
+			GUILayout.BeginHorizontal();
+			if (pkg.unmet.Any(p => p.kit) && GUILayout.Button("Update Open MMORPG", GUILayout.Width(160)))
+				KitUpdateWindow.Open();
+			foreach (KitAddonProblem problem in pkg.unmet.Where(p => p.url != null))
+			{
+				if (GUILayout.Button(new GUIContent("Get What Is Missing", problem.url), GUILayout.Width(150)))
+					Application.OpenURL(problem.url);
+			}
+			GUILayout.FlexibleSpace();
+			GUILayout.EndHorizontal();
+			EditorGUILayout.Space(10);
+		}
+
+		/// <summary>
+		/// Asks before installing an addon that is not expected to compile. It can still be
+		/// installed, since the author may have stated a requirement wrongly.
+		/// </summary>
+		private static bool ConfirmRequirements(PackageInfo pkg)
+		{
+			if (pkg.unmet.Count == 0) return true;
+
+			return !EditorUtility.DisplayDialog("Addon Manager",
+				$"{pkg.name} {pkg.latestVersion} needs:\n\n" + string.Join("\n", pkg.unmet.Select(p => "- " + p.message)) +
+				"\n\nWithout that it will probably not compile, and until it does your project will not either.",
+				"Cancel", "Install Anyway");
 		}
 
 		private void DrawBadge(Texture2D icon, string label)

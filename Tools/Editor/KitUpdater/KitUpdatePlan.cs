@@ -12,7 +12,7 @@ namespace OpenMMORPG.KitUpdater
         Add,
         /// <summary>Removed upstream and not edited.</summary>
         Delete,
-        /// <summary>Changed upstream and edited by the user: kept, unless the user chooses to overwrite it.</summary>
+        /// <summary>Changed upstream and edited by the user: merged, kept or overwritten, as <see cref="KitAction.choice"/> says.</summary>
         EditedByYou,
         /// <summary>Removed upstream but edited by the user: kept.</summary>
         KeptDeleted,
@@ -20,6 +20,17 @@ namespace OpenMMORPG.KitUpdater
         PathTaken,
         /// <summary>Inside a kit folder the user deleted: skipped, as the folder stays deleted.</summary>
         OptedOut,
+    }
+
+    /// <summary>What to do with a file that changed upstream and that the user edited.</summary>
+    public enum KitEditChoice
+    {
+        /// <summary>Leave it as the user has it, without the release's changes.</summary>
+        Keep,
+        /// <summary>Write both sets of changes. Only for a file that merges without conflicts.</summary>
+        Merge,
+        /// <summary>Write the release's version, without the user's changes.</summary>
+        Overwrite,
     }
 
     /// <summary>What an update does to one kit file or folder.</summary>
@@ -40,8 +51,14 @@ namespace OpenMMORPG.KitUpdater
         public bool meta;
         /// <summary>The download, in bytes, for <see cref="content"/>.</summary>
         public long size;
-        /// <summary><see cref="KitActionKind.EditedByYou"/> only: the user chose to overwrite their edit.</summary>
-        public bool overwrite;
+        /// <summary><see cref="KitActionKind.EditedByYou"/> only: what to do with the edit.</summary>
+        public KitEditChoice choice;
+        /// <summary><see cref="KitActionKind.EditedByYou"/> only: the version the user's copy started from; null if no release had one.</summary>
+        public KitOrigin origin;
+        /// <summary><see cref="KitActionKind.EditedByYou"/> only: the merge, once <see cref="KitMerging"/> has tried it.</summary>
+        public KitMergeResult merge;
+        /// <summary>The hash of the user's copy when <see cref="merge"/> was made from it.</summary>
+        public string mergedFrom;
 
         public bool Moves { get { return currentPath != null && targetPath != null && currentPath != targetPath; } }
 
@@ -57,7 +74,7 @@ namespace OpenMMORPG.KitUpdater
                     case KitActionKind.Delete:
                         return true;
                     case KitActionKind.EditedByYou:
-                        return overwrite || Moves || meta;
+                        return choice != KitEditChoice.Keep || Moves || meta;
                     default:
                         return false;
                 }
@@ -65,7 +82,10 @@ namespace OpenMMORPG.KitUpdater
         }
 
         /// <summary>The target release's contents are written: an update, an add, or an edit the user chose to overwrite.</summary>
-        public bool WritesContent { get { return content && (kind != KitActionKind.EditedByYou || overwrite); } }
+        public bool WritesContent { get { return content && (kind != KitActionKind.EditedByYou || choice == KitEditChoice.Overwrite); } }
+
+        /// <summary>The merge of the user's edits with the release's changes is written.</summary>
+        public bool WritesMerge { get { return content && kind == KitActionKind.EditedByYou && choice == KitEditChoice.Merge; } }
     }
 
     /// <summary>
@@ -73,7 +93,7 @@ namespace OpenMMORPG.KitUpdater
     /// manifests and the project as it is; changes nothing.
     ///
     /// A file is overwritten only when it changed upstream and the user has not edited it. A file the user edited is kept
-    /// (they may choose to overwrite it), a file the user deleted stays deleted, and nothing goes into a kit folder the
+    /// (unless it can be merged, or they choose to overwrite it), a file the user deleted stays deleted, and nothing goes into a kit folder the
     /// user deleted. A file upstream moved or renamed is moved too, unless the user had moved it themselves; Unity matches
     /// a MonoBehaviour to its file name, so a renamed script has to be renamed, not only rewritten.
     /// </summary>
@@ -128,8 +148,9 @@ namespace OpenMMORPG.KitUpdater
             return unmet;
         }
 
+        /// <param name="origins">What each edited file is based on; without it, the installed release.</param>
         public static KitUpdatePlan Make(KitManifest installed, KitManifest target, string kitRoot, IKitProject project,
-            Func<float, bool> progress = null)
+            Func<float, bool> progress = null, KitOrigins origins = null)
         {
             var plan = new KitUpdatePlan { installed = installed, target = target, kitRoot = kitRoot };
             var places = new Places(installed, target, kitRoot, project);
@@ -138,6 +159,7 @@ namespace OpenMMORPG.KitUpdater
             var guids = target.files.Keys.Union(installed.files.Keys)
                 .OrderBy(g => (target.files.TryGetValue(g, out KitManifestEntry t) ? t : installed.files[g]).path, StringComparer.Ordinal)
                 .ToList();
+            origins = origins ?? new KitOrigins(installed, new Dictionary<string, KitOrigin>(), new KitPastUpdate[0]);
             for (int i = 0; i < guids.Count; ++i)
             {
                 if (progress != null && i % 50 == 0 && progress((float)i / guids.Count))
@@ -147,7 +169,7 @@ namespace OpenMMORPG.KitUpdater
                 target.files.TryGetValue(guid, out KitManifestEntry after);
                 KitAction action = after == null ? Removed(guid, before, project)
                     : before == null ? Added(guid, after, places, project)
-                    : Kept(guid, before, after, places, project);
+                    : Kept(guid, before, after, places, project, origins);
                 if (action == null)
                     plan.unchanged += (after ?? before).folder ? 0 : 1;
                 else
@@ -202,7 +224,7 @@ namespace OpenMMORPG.KitUpdater
         }
 
         /// <summary>In both releases.</summary>
-        private static KitAction Kept(string guid, KitManifestEntry before, KitManifestEntry after, Places places, IKitProject project)
+        private static KitAction Kept(string guid, KitManifestEntry before, KitManifestEntry after, Places places, IKitProject project, KitOrigins origins)
         {
             string now = project.PathOf(guid);
             if (now == null)
@@ -219,8 +241,11 @@ namespace OpenMMORPG.KitUpdater
 
             string hash = project.HashOf(now);
             bool edited = hash != before.hash;
-            if (hash != after.hash && after.hash != before.hash)
+            // An edited file an earlier update left alone still lacks that release's changes, whether or not this one has more.
+            KitOrigin origin = edited ? origins.Of(guid, now) : null;
+            if (hash != after.hash && after.hash != (edited ? origin.hash : before.hash))
             {
+                action.origin = origin;
                 action.content = true;
                 action.kind = edited ? KitActionKind.EditedByYou : KitActionKind.Update;
             }

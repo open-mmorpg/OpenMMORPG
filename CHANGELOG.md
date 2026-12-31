@@ -3,6 +3,34 @@
 What changed in each release of Open MMORPG, newest first. To update, use
 **Tools > Open MMORPG > Update > Check for Updates**, or import the new package over your project.
 
+## Unreleased
+
+- **The updater can merge your edits with a release's changes.** For code and plain text you edited
+  that the release also changed, **Check for Updates** now offers **Merge**, chosen when the two
+  don't conflict. **Keep Mine** and **Overwrite** are still there, and **Compare** shows both
+  versions in your diff tool. Files with conflicts are kept as they are and listed after the
+  update, with what you need to merge them by hand. Scenes, prefabs and other assets are not merged.
+- **Changes a kept file missed are offered again.** The updater forgot that a file you kept was
+  based on an older release, so later updates no longer showed what it lacked. It is now recorded
+  in `ProjectSettings/OpenMMORPGKitEdits.json`: commit that file with your project.
+- **Compile errors no longer block an update.** An addon that needs a newer kit could break the
+  project, and the errors then stopped the kit update that would have fixed them. The window warns
+  instead, and errors from before the update are no longer blamed on it.
+- **The updater knows about addons.** It lists the installed ones that have a newer version, and
+  when the project doesn't compile afterwards it names the addons with errors and offers to open
+  the Addon Manager, besides restoring the backup.
+- **The Addon Manager says what an addon needs before installing it:** a newer kit or Unity, another
+  product such as UMA, or a scripting define. It keeps working while the project has compile
+  errors, and downloads an addon before removing the installed version, so a failed download
+  changes nothing.
+
+For addon authors:
+
+- `requires` in an addon's `package.json` states what it needs. The format is in
+  `Tools/Editor/AddonManager/README.md`.
+- The Addon Manager is now in its own assembly, `OpenMMORPG.AddonManager.Editor`. Scripts without an
+  assembly definition still see it; editor assemblies that use it need a reference.
+
 ## 1.8.3 (2026-12-30)
 
 Includes everything from 1.8.1, whose release is no longer available, and 1.8.2, which is the same

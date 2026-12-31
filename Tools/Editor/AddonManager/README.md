@@ -24,8 +24,9 @@ It functions as a private, curated "addon marketplace" directly inside the Unity
 - **Clean Project Structure**
   - Addons saved to OpenMMORPG_addons folder, organized by category
 
-- **Dependency Management (WIP)**
-  - Initial support for indicating if addon requires core patch or has other addon dependencies.
+- **Requirement Checks**
+  - Says before installing when an addon needs a newer kit or Unity, another product or a scripting define that the project does not have (see `requires` below).
+  - An addon is downloaded before the installed version is moved to the trash, so a failed download changes nothing.
 
 ## Contributing Addons (Easy Way)
 
@@ -70,6 +71,20 @@ Optional:
 
 - patchFile (filename of patch file in repo at same root as package.json, e.g. myaddon.patch)
 - dependencies (array of other addon guids, e.g. ["xxx", "yyy"])
+- requires (what the project must have for the addon to compile; every part is optional)
+
+```json
+"requires": {
+  "kit": "1.6.9",
+  "unity": "6000.3",
+  "defines": ["DISABLE_ADDRESSABLES"],
+  "products": [
+    {"name": "UMA 3", "assembly": "UMA_Core", "url": "https://github.com/umasteeringgroup/UMA"}
+  ]
+}
+```
+
+`kit` and `unity` are the lowest versions that work. A product is anything the kit does not include, found by the name of one of its assemblies (without `.dll`); `url` is where to get it, starting with `https://`. State the kit version here rather than only in the description: the Addon Manager warns about it, and the kit's updater uses it. Addon Packager does not write `requires` yet, so add it to the package.json by hand.
 
 A valid example package.json is [available here](https://github.com/open-mmorpg/open-mmorpg-addon-manager/blob/master/example-package.json).
 
