@@ -435,6 +435,8 @@ namespace MultiplayerARPG
 
         public bool RequestAttack()
         {
+            if (!PrepareWeapons())
+                return false;
             // Switching right/left/right/left...
             WeaponHandlingState weaponHandlingState = GetWeaponHandlingState(_isLeftHandAttacking);
             if (PlayingCharacterEntity.Attack(ref weaponHandlingState))
@@ -451,7 +453,8 @@ namespace MultiplayerARPG
             if (_queueUsingSkill.skill != null &&
                 !PlayingCharacterEntity.IsPlayingActionAnimation() &&
                 !PlayingCharacterEntity.IsAttacking &&
-                !PlayingCharacterEntity.IsUsingSkill)
+                !PlayingCharacterEntity.IsUsingSkill &&
+                PrepareWeapons())
             {
                 WeaponHandlingState weaponHandlingState = GetWeaponHandlingState(_isLeftHandAttacking);
                 bool requested = false;

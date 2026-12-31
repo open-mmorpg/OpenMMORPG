@@ -465,6 +465,9 @@ namespace Insthync.CameraAndInput
 #endif
                 if (IsKeyFromSettingActivated(name, ButtonEvent.Pressed))
                     return true;
+
+                if (TryGetFireMouseButton(name, out int mouseButton) && GetMouseButton(mouseButton))
+                    return true;
             }
 
             if (IsUseMobileInput())
@@ -518,6 +521,9 @@ namespace Insthync.CameraAndInput
                 }
 #endif
                 if (IsKeyFromSettingActivated(name, ButtonEvent.Down))
+                    return true;
+
+                if (TryGetFireMouseButton(name, out int mouseButton) && GetMouseButtonDown(mouseButton))
                     return true;
             }
 
@@ -574,6 +580,9 @@ namespace Insthync.CameraAndInput
 #endif
                 if (IsKeyFromSettingActivated(name, ButtonEvent.Up))
                     return true;
+
+                if (TryGetFireMouseButton(name, out int mouseButton) && GetMouseButtonUp(mouseButton))
+                    return true;
             }
 
             if (IsUseMobileInput())
@@ -588,6 +597,34 @@ namespace Insthync.CameraAndInput
                 }
             }
             return false;
+        }
+
+        /// <summary>
+        /// "Fire1", "Fire2" and "Fire3" are mouse buttons in the legacy input manager. Without it, and without an input action or
+        /// a key setting which has the same name, read the mouse buttons directly.
+        /// </summary>
+        private static bool TryGetFireMouseButton(string name, out int mouseButton)
+        {
+            switch (name)
+            {
+                case "Fire1":
+                    mouseButton = 0;
+                    break;
+                case "Fire2":
+                    mouseButton = 1;
+                    break;
+                case "Fire3":
+                    mouseButton = 2;
+                    break;
+                default:
+                    mouseButton = -1;
+                    return false;
+            }
+#if ENABLE_INPUT_SYSTEM
+            if (TryGetInputAction(name, out _))
+                return false;
+#endif
+            return !IsValidButton(name) && !HasInputSetting(name);
         }
 
         public static void SetButtonDown(string name)
